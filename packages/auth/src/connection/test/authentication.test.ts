@@ -103,8 +103,9 @@ describe('connection', () => {
         eve.connectionContext.device = fakeBob
         void connect(alice, eve)
 
-        // Without Bob's secret encryption key, Eve won't be able to converge on a shared secret
-        const error = await eventPromise(eve.connection[alice.deviceId], 'remoteError')
+        // Without Bob's secret encryption key, Eve can't open Alice's half of the session key, so
+        // they won't converge on a shared secret
+        const error = await eventPromise(eve.connection[alice.deviceId], 'localError')
         expect(error.type).toEqual('ENCRYPTION_FAILURE') // ❌
       })
     })

@@ -1,4 +1,4 @@
-import { type UnixTimestamp } from '@localfirst/crdx'
+import { keyId, type UnixTimestamp } from '@localfirst/crdx'
 import { generateStarterKeys } from './generateStarterKeys.js'
 import { generateRoleGrantKeys } from './generateRoleGrantKeys.js'
 import { deriveId } from 'invitation/deriveId.js'
@@ -26,9 +26,9 @@ export const create = ({
   const starterKeys = generateStarterKeys(seed)
   const { publicKey } = starterKeys.signature
   const encryptionPublicKey = starterKeys.encryption.publicKey
-  const roleGrantPublicKey = generateRoleGrantKeys(seed).encryption.publicKey
+  const roleGrantKeyId = keyId(generateRoleGrantKeys(seed))
 
-  return { id, publicKey, encryptionPublicKey, roleGrantPublicKey, expiration, userId, roleNames }
+  return { id, publicKey, encryptionPublicKey, roleGrantKeyId, expiration, userId, roleNames }
 }
 
 type Params = {

@@ -1,5 +1,5 @@
 import type { Keyset } from '@localfirst/crdx'
-import { hash, type Base58, type Payload } from '@localfirst/crypto'
+import { hash, type Base64, type Payload } from '@localfirst/crypto'
 import type { Device, FirstUseDevice } from 'device/index.js'
 import type { InvitationClaim, ProofOfInvitation } from './types.js'
 
@@ -28,7 +28,7 @@ export const invitationProofPayload = (
 export const invitationClaimDigest = (
   proof: Pick<ProofOfInvitation, 'id' | 'identityNonce' | 'inviteeNonce'>,
   claim: InvitationClaim
-): Base58 => hash('localfirst-auth/invitation-claim-digest', invitationProofPayload(proof, claim))
+): Base64 => hash('localfirst-auth/invitation-claim-digest', invitationProofPayload(proof, claim))
 
 /**
  * Returns the canonical encoding of the identity an invitation admits. Kept separate from the

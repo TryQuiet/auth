@@ -1,3 +1,4 @@
+import { base64 } from '@localfirst/crypto'
 import { createTeam } from '@localfirst/auth'
 import { describe, expect, it } from 'vitest'
 import { host, setup } from './helpers/setup.js'
@@ -20,7 +21,7 @@ describe('security candidate PoCs: sync-server registration', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          serializedGraph: team.save(),
+          serializedGraph: base64.encode(team.save()),
           teamKeyring: team.teamKeyring(),
         }),
       })

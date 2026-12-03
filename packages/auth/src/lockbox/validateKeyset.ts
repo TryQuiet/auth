@@ -1,9 +1,8 @@
 import { type Keyset, type KeysetWithSecrets } from '@localfirst/crdx'
-import {
-  isBase58KeyOfLength,
-  isValidEncryptionKeypair,
-  isValidSignatureKeypair,
-} from '@localfirst/crypto'
+import { isBase64KeyOfLength, isValidKemKeypair, isValidSignatureKeypair } from '@localfirst/crypto'
+
+/** X-Wing public key length in bytes */
+const KEM_PUBLIC_KEY_BYTES = 1216
 
 /** Strict runtime validation for the plaintext format stored inside a lockbox. */
 export function isValidKeyset(value: unknown): value is KeysetWithSecrets {
@@ -16,8 +15,8 @@ export function isValidKeyset(value: unknown): value is KeysetWithSecrets {
 
   return (
     metadataIsValid(value) &&
-    isBase58KeyOfLength(value.secretKey, 32) &&
-    isValidEncryptionKeypair(value.encryption) &&
+    isBase64KeyOfLength(value.secretKey, 32) &&
+    isValidKemKeypair(value.encryption) &&
     isValidSignatureKeypair(value.signature)
   )
 }
@@ -31,8 +30,8 @@ export function isValidPublicKeyset(value: unknown): value is Keyset {
 
   return (
     metadataIsValid(value) &&
-    isBase58KeyOfLength(value.encryption, 32) &&
-    isBase58KeyOfLength(value.signature, 32)
+    isBase64KeyOfLength(value.encryption, KEM_PUBLIC_KEY_BYTES) &&
+    isBase64KeyOfLength(value.signature, 32)
   )
 }
 

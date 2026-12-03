@@ -159,7 +159,7 @@ describe('crypto', () => {
     test('is deterministic if secretKey is provided', () => {
       const secretKey = 'C3U7T1J7M9gvhFHkDXeWHuAko8bdHd9w1CJKsLEUCVqp'
       const keys = keyPair(secretKey)
-      expect(keys.publicKey).toMatchInlineSnapshot('"BzpBRLMnvEtZnDDL7EBdsZgvihRQzdFiCTHwGdsgcYw7"')
+      expect(keys.publicKey).toMatchInlineSnapshot(`"o2RSUvI15soknK1hYiNE60l0FobHu52N02v-i0F50kY"`)
     })
   })
 })

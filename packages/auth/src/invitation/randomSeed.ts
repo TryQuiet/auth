@@ -1,4 +1,4 @@
-import { randomKey } from '@localfirst/crypto'
+import { base58, randomKeyBytes } from '@localfirst/crypto'
 import { IKEY_LENGTH } from 'invitation/create.js'
 
 /**
@@ -22,4 +22,6 @@ import { IKEY_LENGTH } from 'invitation/create.js'
  * > all invitations and just hard-code that into your application so that the user never sees it.
  * >
  */
-export const randomSeed = (length = IKEY_LENGTH) => randomKey(length)
+export const randomSeed = (length = IKEY_LENGTH) =>
+  // We make more bytes than we need, so there are enough base58 characters to cut to the length
+  base58.encode(randomKeyBytes(length * 3)).slice(0, length)

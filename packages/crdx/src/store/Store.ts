@@ -14,7 +14,7 @@ import {
   type Signer,
 } from 'graph/index.js'
 import { createKeyring } from 'keyset/createKeyring.js'
-import { isKeyset, type Keyring, type KeysetWithSecrets } from 'keyset/index.js'
+import { isKeyset, keyId, type Keyring, type KeysetWithSecrets } from 'keyset/index.js'
 import { type Hash, type Optional } from 'util/index.js'
 import { validate, type ValidatorSet } from 'validator/index.js'
 import { type StoreOptions } from './StoreOptions.js'
@@ -150,11 +150,10 @@ export class Store<
     if (keys === undefined) {
       // no keys provided, so use the same keys used for the previous link
       const prevHash = this.graph.head.sort()[0] // if multiple heads, use the first one
-      const prevPublicKey = this.graph.encryptedLinks[prevHash].recipientPublicKey
-      keys = this.keyring[prevPublicKey]
+      keys = this.keyring[this.graph.encryptedLinks[prevHash].keyId]
     } else {
       // record this key in our keyring
-      this.keyring[keys.encryption.publicKey] = keys
+      this.keyring[keyId(keys)] = keys
     }
 
     // build the next graph without installing it yet

@@ -1,4 +1,4 @@
-import { hash, type Base58 } from '@localfirst/crypto'
+import { hash, type Base64 } from '@localfirst/crypto'
 
 /**
  * Hash purpose seed for deriving a user's id from their founding device. Domain-separated from
@@ -19,5 +19,5 @@ export const USER_ID_DOMAIN = 'USER_ID'
  *
  * Uniform for founders and members: there is no invitation component and no founder special case.
  */
-export const deriveUserId = (foundingDeviceId: string): Base58 =>
+export const deriveUserId = (foundingDeviceId: string): Base64 =>
   hash(USER_ID_DOMAIN, foundingDeviceId)

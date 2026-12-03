@@ -1,4 +1,5 @@
-import { asymmetric, signatures, LINK_AUTHORSHIP } from '@localfirst/crypto'
+import { symmetric, signatures, LINK_AUTHORSHIP } from '@localfirst/crypto'
+import { keyId } from 'keyset/index.js'
 import { describe, expect, it } from 'vitest'
 import {
   append,
@@ -125,17 +126,12 @@ describe('link signatures', () => {
     // 🦹‍♀️ Eve holds the graph keys, so she can build a well-formed replacement link that names
     // Alice as its signer, and she can sign it — but only with her own key
     const body = { ...head.body, signer: alice.info, payload: 'forged' }
-    const encryptedBody = asymmetric.encryptBytes({
-      secret: body,
-      recipientPublicKey: keys.encryption.publicKey,
-      senderSecretKey: eve.keys.encryption.secretKey,
-    })
+    const encryptedBody = symmetric.encryptBytes(body, keys.secretKey)
     const hash = hashEncryptedLink(encryptedBody)
     const forged: EncryptedLink = {
       encryptedBody,
       signature: signatures.sign(hash, eve.keys.signature.secretKey, LINK_AUTHORSHIP),
-      recipientPublicKey: keys.encryption.publicKey,
-      senderPublicKey: eve.keys.encryption.publicKey,
+      keyId: keyId(keys),
     }
 
     // the forgery is self-consistent, and crdx will happily decrypt it...

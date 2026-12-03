@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer'
-import { createKeyring } from '@localfirst/crdx'
+import { createKeyring, keyId } from '@localfirst/crdx'
 import * as crypto from '@localfirst/crypto'
 import { pack, unpack } from 'msgpackr'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -63,7 +63,7 @@ describe('security properties of team-owned checked keys', () => {
       bob.team.roleKeys('private', undefined, charlie.localContext.device.keys)
     ).toThrow()
 
-    // Re-addressing the known delivery to Charlie's public key is a different delivery: it is
+    // Re-addressing the known delivery to Charlie's keys is a different delivery: it is
     // re-evaluated and fails because the ciphertext was never encrypted to Charlie.
     const readdressed = unpack(pack(delivery)) as typeof delivery
     const charlieKeys = charlie.localContext.device.keys
@@ -71,10 +71,10 @@ describe('security properties of team-owned checked keys', () => {
       type: charlieKeys.type,
       name: charlieKeys.name,
       generation: charlieKeys.generation,
-      publicKey: charlieKeys.encryption.publicKey,
+      keyId: keyId(charlieKeys),
     }
     const state = { ...bob.team.state, lockboxes: [...bob.team.state.lockboxes, readdressed] }
-    const decrypt = vi.spyOn(crypto.asymmetric, 'decryptBytes')
+    const decrypt = vi.spyOn(crypto.kem, 'decryptBytes')
     const merged = bob.team.state
     bob.team.state = state
     try {
@@ -113,7 +113,7 @@ describe('security properties of team-owned checked keys', () => {
     // After the reset, the Team's own device keys are still an owned record: ordinary key use
     // does not re-run keypair validation on every call.
     const signature = vi.spyOn(crypto, 'isValidSignatureKeypair')
-    const encryption = vi.spyOn(crypto, 'isValidEncryptionKeypair')
+    const encryption = vi.spyOn(crypto, 'isValidKemKeypair')
     for (let n = 0; n < 100; n++) bob.team.teamKeys()
     expect(signature).not.toHaveBeenCalled()
     expect(encryption).not.toHaveBeenCalled()
@@ -147,7 +147,7 @@ describe('security properties of team-owned checked keys', () => {
       )
     ).toBe(false)
     // Loading the saved graph again yields the same keys only by opening the lockboxes afresh.
-    const decrypt = vi.spyOn(crypto.asymmetric, 'decryptBytes')
+    const decrypt = vi.spyOn(crypto.kem, 'decryptBytes')
     const reloaded = teams.load(bob.team.save(), bob.localContext, bob.team.teamKeyring())
     expect(reloaded.roleKeys('private')).toEqual(alice.team.roleKeys('private'))
     expect(decrypt).toHaveBeenCalled()
@@ -155,8 +155,8 @@ describe('security properties of team-owned checked keys', () => {
 
   it('keeps one retained record per delivery no matter how many graph copies replay it', () => {
     const { alice, bob } = privateTeam()
-    const decrypt = vi.spyOn(crypto.asymmetric, 'decryptBytes')
-    const encryption = vi.spyOn(crypto, 'isValidEncryptionKeypair')
+    const decrypt = vi.spyOn(crypto.kem, 'decryptBytes')
+    const encryption = vi.spyOn(crypto, 'isValidKemKeypair')
     const before = decrypt.mock.calls.length
     for (let n = 0; n < 50; n++) {
       // Each merge reconstructs every link body and lockbox from ciphertext.

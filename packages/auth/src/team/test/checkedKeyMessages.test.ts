@@ -28,9 +28,9 @@ describe('messages using team-owned checked keys', () => {
       return { signed, encrypted: alice.team.encrypt(signed.contents, 'private') }
     })
     bob.team.roleKeys('private')
-    const decrypt = vi.spyOn(crypto.asymmetric, 'decryptBytes')
+    const decrypt = vi.spyOn(crypto.kem, 'decryptBytes')
     const signatureKeys = vi.spyOn(crypto, 'isValidSignatureKeypair')
-    const encryptionKeys = vi.spyOn(crypto, 'isValidEncryptionKeypair')
+    const encryptionKeys = vi.spyOn(crypto, 'isValidKemKeypair')
     const hash = vi.spyOn(crypto, 'hash')
     const verify = vi.spyOn(crypto.signatures, 'verify')
     for (const { signed, encrypted } of messages) {
@@ -111,7 +111,7 @@ describe('messages using team-owned checked keys', () => {
       link.encryptedBody = pack(envelope)
     }
     const rejection = failure === 'semantic' ? /Role name .* is reserved/ : /ciphertext/
-    const decrypt = vi.spyOn(crypto.asymmetric, 'decryptBytes')
+    const decrypt = vi.spyOn(crypto.kem, 'decryptBytes')
     const openedDelivery = () =>
       decrypt.mock.calls.some(([{ cipher }]) =>
         Buffer.from(cipher).equals(Buffer.from(delivery.encryptedPayload))

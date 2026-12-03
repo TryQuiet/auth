@@ -1,5 +1,5 @@
 import type {
-  Base58,
+  Base64,
   Graph,
   Hash,
   KeyMetadata,
@@ -222,7 +222,7 @@ export type AdmitMemberAction = {
   type: 'ADMIT_MEMBER'
   payload: LockboxPayload & {
     /** Invitation ID */
-    id: Base58
+    id: Base64
 
     /** Proof that the invitee knows the invitation seed */
     proof: ProofOfInvitation
@@ -233,7 +233,7 @@ export type AdmitMemberAction = {
     /** The new device's signature over the claim — proof that whoever is being admitted actually
      * holds the device keys. The inviter knows the seed and can forge `proof`; it can't forge
      * this. */
-    possessionProof: Base58
+    possessionProof: Base64
   }
 }
 
@@ -242,10 +242,10 @@ export type AdmitMemberAction = {
 export type AdmitDeviceAction = {
   type: 'ADMIT_DEVICE'
   payload: {
-    id: Base58 // Invitation ID
+    id: Base64 // Invitation ID
     proof: ProofOfInvitation
     claim: DeviceInvitationClaim
-    possessionProof: Base58
+    possessionProof: Base64
   }
 }
 
@@ -503,20 +503,20 @@ export type EncryptedEnvelope = {
 
 export type SignedEnvelope = {
   contents: Payload
-  signature: Base58
+  signature: Base64
   author: KeyMetadata
 }
 
 export type Transform = (state: TeamState) => TeamState
 export type InviteResult = {
   /** The unique identifier for this invitation. */
-  id: Base58
+  id: Base64
 
   /** The secret invitation key. (Returned in case it was generated randomly.) */
   seed: string
 
   /** Immutable root hash identifying the team this invitation belongs to. */
-  teamId: Base58
+  teamId: Base64
 }
 export type LookupIdentityResult =
   | 'VALID_DEVICE'

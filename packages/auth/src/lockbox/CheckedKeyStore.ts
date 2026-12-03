@@ -1,5 +1,5 @@
-import { type KeysetWithSecrets } from '@localfirst/crdx'
-import { asymmetric, hash, type Payload } from '@localfirst/crypto'
+import { keyId, type KeysetWithSecrets } from '@localfirst/crdx'
+import { hash, kem, type Payload } from '@localfirst/crypto'
 import { assert } from '@localfirst/shared'
 import { pack, unpack } from 'msgpackr'
 import { isUnsafeScopeName } from '../team/unsafeScopeName.js'
@@ -52,11 +52,10 @@ export class CheckedKeyStore {
   open(input: Lockbox, decryptionKeys: KeysetWithSecrets): KeysetWithSecrets {
     const recipient = this.#check(decryptionKeys)
     const lockbox = snapshotLockbox(input)
-    const { encryptionKey, encryptedPayload, contents } = lockbox
+    const { encryptedPayload, contents } = lockbox
     // Bind the complete owned delivery and checked recipient. A known contents commitment alone
     // cannot authenticate a different ciphertext, manifest, or recipient.
     const delivery = hash('localfirst-auth/checked-key-delivery', [
-      encryptionKey,
       lockbox.recipient,
       contents,
       encryptedPayload,
@@ -72,13 +71,12 @@ export class CheckedKeyStore {
       lockbox.recipient.type === keys.type &&
         lockbox.recipient.name === keys.name &&
         lockbox.recipient.generation === keys.generation &&
-        lockbox.recipient.publicKey === keys.encryption.publicKey,
+        lockbox.recipient.keyId === keyId(keys),
       'The lockbox recipient does not match its decryption keys'
     )
     const checked = checkKeyset(
-      asymmetric.decryptBytes({
+      kem.decryptBytes({
         cipher: encryptedPayload,
-        senderPublicKey: encryptionKey.publicKey,
         recipientSecretKey: keys.encryption.secretKey,
       }),
       'The lockbox contents are not a valid keyset'
@@ -87,7 +85,7 @@ export class CheckedKeyStore {
       checked.keys.type === contents.type &&
         checked.keys.name === contents.name &&
         checked.keys.generation === contents.generation &&
-        checked.keys.encryption.publicKey === contents.publicKey &&
+        keyId(checked.keys) === contents.keyId &&
         checked.commitment === contents.commitment,
       'The lockbox contents do not match its manifest'
     )
@@ -101,14 +99,14 @@ export class CheckedKeyStore {
     const visited = new Set([root.commitment])
     const byRecipient = new Map<string, Lockbox[]>()
     for (const lockbox of lockboxes) {
-      const address = lockbox.recipient.publicKey
+      const address = lockbox.recipient.keyId
       const deliveries = byRecipient.get(address) ?? []
       deliveries.push(lockbox)
       byRecipient.set(address, deliveries)
     }
     const visit = (recipient: KeysetWithSecrets): KeysetWithSecrets[] => {
       const keys: KeysetWithSecrets[] = []
-      for (const lockbox of byRecipient.get(recipient.encryption.publicKey) ?? []) {
+      for (const lockbox of byRecipient.get(keyId(recipient)) ?? []) {
         try {
           const opened = this.open(lockbox, recipient)
           const { commitment } = this.#owned.get(opened)!

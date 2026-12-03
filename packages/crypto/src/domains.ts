@@ -32,3 +32,9 @@ export const DEVICE_POSSESSION = 'lf/auth/device-possession'
 
 /** Signing authorship of a crdx graph link (`graph/append.ts` / `graph/linkSignature.ts`). */
 export const LINK_AUTHORSHIP = 'lf/crdx/link-authorship'
+
+/**
+ * Signing an encrypted invitation acceptance (`connection/invitationAcceptance.ts`). The acceptance
+ * is encrypted with `kem`, which doesn't authenticate its sender, so the sending device signs it.
+ */
+export const INVITATION_ACCEPTANCE = 'lf/auth/invitation-acceptance'

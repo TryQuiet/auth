@@ -1,9 +1,10 @@
 import {
-  asymmetric,
   IDENTITY_CHALLENGE,
+  INVITATION_ACCEPTANCE,
+  kem,
   randomKey,
   signatures,
-  type Base58,
+  type Base64,
 } from '@localfirst/crypto'
 import { eventPromise } from '@localfirst/shared'
 import { Connection } from 'connection/Connection.js'
@@ -21,7 +22,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { NumberedMessage } from '../MessageQueue.js'
 
 describe('connection protocol messages', () => {
-  it('accepts only the exact v4 REQUEST_IDENTITY payload', () => {
+  it('accepts only the exact v5 REQUEST_IDENTITY payload', () => {
     const identityNonce = randomKey()
     expect(
       isReadyMessage({
@@ -55,7 +56,7 @@ describe('connection protocol messages', () => {
     ).toBe(false)
   })
 
-  it('connects peers that both negotiate v4', async () => {
+  it('connects peers that both negotiate v5', async () => {
     const { alice, bob } = setup('alice', 'bob')
     await expect(connect(alice, bob)).resolves.toBe(true)
   })
@@ -88,6 +89,7 @@ describe('connection protocol messages', () => {
     ['missing version', { identityNonce: randomKey() }],
     ['missing identity nonce', { protocolVersion: CONNECTION_PROTOCOL_VERSION }],
     ['previous removal-enabled version', { protocolVersion: 3, identityNonce: randomKey() }],
+    ['previous X25519 version', { protocolVersion: 4, identityNonce: randomKey() }],
     [
       'future version',
       { protocolVersion: CONNECTION_PROTOCOL_VERSION + 1, identityNonce: randomKey() },
@@ -217,7 +219,7 @@ describe('connection protocol messages', () => {
       rewriteAcceptanceEnvelope({
         payload,
         invitationSeed: seed,
-        senderSecretKey: alice.device.keys.encryption.secretKey,
+        signatureSecretKey: alice.device.keys.signature.secretKey,
         mutate,
       })
     )
@@ -272,7 +274,7 @@ class LegacyRequestBridgeChannel extends TestChannel {
 
   constructor(
     private readonly legacySenderId: string,
-    private readonly legacySigningSecretKey: Base58
+    private readonly legacySigningSecretKey: Base64
   ) {
     super()
   }
@@ -315,31 +317,35 @@ class LegacyRequestBridgeChannel extends TestChannel {
   }
 }
 
+/** An acceptor that re-encrypts and re-signs a changed envelope, so only its contents are wrong. */
 const rewriteAcceptanceEnvelope = ({
   payload,
   invitationSeed,
-  senderSecretKey,
+  signatureSecretKey,
   mutate,
 }: {
   payload: Record<string, unknown>
   invitationSeed: string
-  senderSecretKey: Base58
+  signatureSecretKey: Base64
   mutate: (envelope: Record<string, unknown>) => unknown
 }): unknown => {
-  const senderPublicKey = payload.senderPublicKey as Base58
   const starterKeys = generateStarterKeys(invitationSeed)
-  const envelope = asymmetric.decryptBytes({
+  const envelope = kem.decryptBytes({
     cipher: payload.encryptedAcceptance as Uint8Array,
     recipientSecretKey: starterKeys.encryption.secretKey,
-    senderPublicKey,
   }) as Record<string, unknown>
 
+  const encryptedAcceptance = kem.encryptBytes({
+    secret: mutate(envelope),
+    recipientPublicKey: starterKeys.encryption.publicKey,
+  })
   return {
     ...payload,
-    encryptedAcceptance: asymmetric.encryptBytes({
-      secret: mutate(envelope),
-      recipientPublicKey: starterKeys.encryption.publicKey,
-      senderSecretKey,
-    }),
+    encryptedAcceptance,
+    signature: signatures.sign(
+      [payload.version, payload.senderDeviceId, encryptedAcceptance],
+      signatureSecretKey,
+      INVITATION_ACCEPTANCE
+    ),
   }
 }

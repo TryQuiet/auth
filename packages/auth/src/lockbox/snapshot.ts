@@ -10,7 +10,6 @@ export const snapshotLockbox = (lockbox: Lockbox): Lockbox => {
   if (snapshots.has(lockbox)) return lockbox
   const bytes = new Uint8Array(lockbox.encryptedPayload)
   const snapshot: Lockbox = Object.freeze({
-    encryptionKey: Object.freeze({ ...lockbox.encryptionKey }),
     recipient: Object.freeze({ ...lockbox.recipient }),
     contents: Object.freeze({ ...lockbox.contents }),
     get encryptedPayload() {

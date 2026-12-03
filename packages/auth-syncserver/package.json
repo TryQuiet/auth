@@ -26,6 +26,7 @@
     "@automerge/automerge-repo-storage-nodefs": "^1.1.2",
     "@localfirst/auth": "workspace:*",
     "@localfirst/auth-provider-automerge-repo": "workspace:*",
+    "@localfirst/crypto": "workspace:*",
     "@localfirst/shared": "workspace:*",
     "body-parser": "^1.20.2",
     "chalk": "^5.3.0",
@@ -34,7 +35,6 @@
     "ws": "^8.14.2"
   },
   "devDependencies": {
-    "@localfirst/crypto": "workspace:*",
     "portfinder": "^1.0.32",
     "rimraf": "^5.0.5"
   },

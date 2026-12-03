@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { asymmetric, randomKey, signatures } from '../index.js'
-import { type Base58, type SignedMessage } from '../types.js'
+import { asymmetric, base64, randomKey, signatures } from '../index.js'
+import { type SignedMessage } from '../types.js'
 
 const { keyPair, sign, verify } = signatures
 
@@ -17,7 +17,7 @@ describe('crypto', () => {
       const alice = keyPair('alice')
       const signature = sign(payload, alice.secretKey, context)
       expect(signature).toMatchInlineSnapshot(
-        `"3LVccwBWq98uJvd7NfEG9ZnCSxnDhecu2UuTsUEfn6v7wSiMMRtGZU2KpYN4qBUhfCXAdzLGzbRiJMjetQG4cdaw"`
+        `"dNglT-UtBUhi7XLBOAE2EkPPS1k4yQ0nUtIelsk1obH2DdD5jGLwXE75zr4dI7E_Q26tIRZsC-XvN9lQwK_4CA"`
       )
     })
 
@@ -108,8 +108,9 @@ describe('crypto', () => {
         context,
       }
 
-      const badSignature =
-        '5VanBWz6kBnV2wfJZaPgv81Mj7QtAsPmq3QZgc3zZqbYZEzEdZQ9r24BGZpN6mt6djyr7W2v1eKYnnG3KSHtCD67' as Base58
+      const signatureBytes = base64.decode(signedMessage.signature)
+      signatureBytes[0] = signatureBytes[0] === 0 ? 1 : 0
+      const badSignature = base64.encode(signatureBytes)
       const badMessage = {
         ...signedMessage,
         signature: badSignature,
@@ -126,7 +127,7 @@ describe('crypto', () => {
         publicKey: alice.publicKey,
         context,
       }
-      const badKey = 'AAAAAnDzHhf26V8KcmQdxquK4fWUNDRy3MA6Sqf5hSma' as Base58
+      const badKey = keyPair('eve').publicKey
       const badMessage = {
         ...signedMessage,
         publicKey: badKey,
@@ -148,8 +149,8 @@ describe('crypto', () => {
       const keys = keyPair(seed)
       expect(keys).toMatchInlineSnapshot(`
         {
-          "publicKey": "BWWvjmQtJKHNMKqENTPDjjHzme33TmyXLxi7hXzMQyDk",
-          "secretKey": "34ZMB3SxAtAYabMGG9bfMppTP9FXJxSWb9n8RLRVDHt6hTiaSvXMeB7fNri5ZAh8BKBoGsUNBXwtUgTcZCnqMypv",
+          "publicKey": "nCSM_PP0xA9Z7hUUbacBnaGWXl0jU6DPU0ZRlipnVbs",
+          "secretKey": "ZxofTwenK-3taC11UWeEdB47zFJcCHW1g4l2jeqTEGycJIz88_TED1nuFRRtpwGdoZZeXSNToM9TRlGWKmdVuw",
         }
       `)
     })

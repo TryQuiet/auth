@@ -1,39 +1,39 @@
 import { type KeyMetadata } from '@localfirst/crdx'
-import { isBase58KeyOfLength, type Base58 } from '@localfirst/crypto'
+import { isBase64KeyOfLength, type Base64 } from '@localfirst/crypto'
 import { isLockboxManifestSnapshot } from './snapshot.js'
 
-export const KEY_MANIFEST_VERSION = 1 as const
+export const KEY_MANIFEST_VERSION = 2 as const
 
-/** Public metadata needed to identify and encrypt to a lockbox recipient. */
+/** Public metadata that identifies a lockbox recipient: its scope, generation and `keyId`. */
 export type RecipientManifest = KeyMetadata & {
-  publicKey: Base58
+  keyId: Base64
 }
 
 /** A versioned commitment to every security-relevant field of the encrypted keyset. */
 export type KeyManifest = RecipientManifest & {
   version: typeof KEY_MANIFEST_VERSION
-  commitment: Base58
+  commitment: Base64
 }
 
 export const isRecipientManifest = (value: unknown): value is RecipientManifest => {
   if (!isRecord(value)) return false
-  if (!hasExactKeys(value, ['type', 'name', 'generation', 'publicKey'])) return false
+  if (!hasExactKeys(value, ['type', 'name', 'generation', 'keyId'])) return false
 
-  return metadataIsValid(value) && isBase58KeyOfLength(value.publicKey, 32)
+  return metadataIsValid(value) && isBase64KeyOfLength(value.keyId, 32)
 }
 
 export const isKeyManifest = (value: unknown): value is KeyManifest => {
   if (!isRecord(value)) return false
   if (validatedManifests.has(value)) return true
-  if (!hasExactKeys(value, ['type', 'name', 'generation', 'publicKey', 'version', 'commitment'])) {
+  if (!hasExactKeys(value, ['type', 'name', 'generation', 'keyId', 'version', 'commitment'])) {
     return false
   }
 
   const valid =
     metadataIsValid(value) &&
-    isBase58KeyOfLength(value.publicKey, 32) &&
+    isBase64KeyOfLength(value.keyId, 32) &&
     value.version === KEY_MANIFEST_VERSION &&
-    isBase58KeyOfLength(value.commitment, 32)
+    isBase64KeyOfLength(value.commitment, 32)
   // Reuse structure only for our complete immutable snapshots. Scope and action authorization
   // are evaluated by callers against their current state, even when this fact is reused.
   if (valid && isLockboxManifestSnapshot(value)) validatedManifests.add(value)
@@ -43,19 +43,13 @@ export const isKeyManifest = (value: unknown): value is KeyManifest => {
 const validatedManifests = new WeakSet<Record<string, unknown>>()
 
 export type Lockbox = {
-  /** The public key of the keypair used to encrypt this lockbox  */
-  encryptionKey: {
-    type: 'EPHEMERAL'
-    publicKey: Base58
-  }
-
   /** Manifest for the keyset that can open this lockbox (the lockbox recipient's keys) */
   recipient: RecipientManifest
 
   /** Manifest for the keyset that is in this lockbox (the lockbox contents) */
   contents: KeyManifest
 
-  /** The encrypted keyset */
+  /** The keyset, encrypted with `kem.encryptBytes` to the recipient's X-Wing public key */
   encryptedPayload: Uint8Array
 }
 

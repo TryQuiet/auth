@@ -1,4 +1,4 @@
-﻿import { type Base58, type Base58Keypair } from '@localfirst/crypto'
+﻿import { type Base64, type Base64Keypair } from '@localfirst/crypto'
 
 export const KeyType = {
   GRAPH: 'GRAPH',
@@ -23,24 +23,25 @@ export type KeyMetadata = KeyScope & {
 }
 
 /**
- * A Keyset contains one secret key for symmetric encryption, as well as two keypairs, for
- * asymmetric encryption and signatures, respectively.
+ * A Keyset contains one secret key for symmetric encryption, as well as two keypairs: an X-Wing
+ * (ML-KEM-768 + X25519) keypair for public-key encryption with `kem`, and an Ed25519 keypair for
+ * signatures.
  * */
 export type KeysetWithSecrets = KeyMetadata & {
-  secretKey: Base58 // for symmetric encryption
-  encryption: Base58Keypair // for asymmetric encryption
-  signature: Base58Keypair
+  secretKey: Base64 // for symmetric encryption
+  encryption: Base64Keypair // X-Wing, for `kem` encryption
+  signature: Base64Keypair
 }
 
 /** A Keyset contains the public encryption and signature keys from a KeysetWithSecrets */
 export type Keyset = KeyMetadata & {
-  encryption: Base58 // = encryption.publicKey
-  signature: Base58 // = signature.publicKey
+  encryption: Base64 // = encryption.publicKey
+  signature: Base64 // = signature.publicKey
 }
 
 /**
- * A Keyring is a dictionary of keysets (including secrets), indexed by the public part of the
- * asymmetric encryption key
+ * A Keyring is a dictionary of keysets (including secrets), indexed by `keyId` (a hash of the
+ * keyset's encryption public key)
  * */
 export type Keyring = Record<string, KeysetWithSecrets>
 

@@ -1,5 +1,5 @@
 import { getSequence } from '@localfirst/crdx'
-import { randomKey, type Base58 } from '@localfirst/crypto'
+import { randomKey, type Base64 } from '@localfirst/crypto'
 import { pause } from '@localfirst/shared'
 import {
   ADMISSION_NOT_PERSISTED,
@@ -568,7 +568,7 @@ const requestIdentity = (): ConnectionMessage => ({
   type: 'REQUEST_IDENTITY',
   payload: {
     protocolVersion: CONNECTION_PROTOCOL_VERSION,
-    identityNonce: randomKey() as Base58,
+    identityNonce: randomKey() as Base64,
   },
 })
 

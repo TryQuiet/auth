@@ -1,15 +1,19 @@
-import { base58 } from '@localfirst/crypto'
-import type { Base58, Hash, Keyring, SyncMessage as SyncPayload } from '@localfirst/crdx'
+import { base64 } from '@localfirst/crypto'
+import type { Base64, Hash, Keyring, SyncMessage as SyncPayload } from '@localfirst/crdx'
 import type { Challenge, IdentityClaim } from 'connection/types.js'
 import type { InvitationKind } from 'invitation/index.js'
 import type { ErrorMessage, LocalErrorMessage } from './errors.js'
 
 /**
- * Protocol 4 disables removals and key rotation, in addition to protocol 3's complete-keyset
- * lockbox commitments. Negotiate before identity or graph exchange: a protocol 3 replica would
- * apply actions that protocol 4 deliberately leaves inert.
+ * Protocol 5 replaces X25519 with X-Wing (ML-KEM-768 + X25519) in every keyset, names keys by key
+ * id, encrypts graph links with the team's symmetric key, and signs invitation acceptances. A
+ * protocol 4 replica can't read any of it. Protocol 4 disabled removals and key rotation, in
+ * addition to protocol 3's complete-keyset lockbox commitments.
+ *
+ * Negotiate before identity or graph exchange: an older replica would apply actions that this
+ * protocol deliberately leaves inert, or fail on keys it can't use.
  */
-export const CONNECTION_PROTOCOL_VERSION = 4 as const
+export const CONNECTION_PROTOCOL_VERSION = 5 as const
 
 export type ReadyMessage = {
   type: 'REQUEST_IDENTITY'
@@ -20,7 +24,7 @@ export type ReadyMessage = {
      * A nonce chosen by the peer asking for our identity. An invitee binds its invitation proof to
      * this exact challenge, so the proof can't be built until the request has arrived.
      */
-    identityNonce: Base58
+    identityNonce: Base64
   }
 }
 
@@ -52,7 +56,7 @@ export const isReadyMessage = (message: unknown): message is ReadyMessage => {
   return (
     protocolVersion === CONNECTION_PROTOCOL_VERSION &&
     typeof identityNonce === 'string' &&
-    base58.detect(identityNonce)
+    base64.detect(identityNonce)
   )
 }
 
@@ -88,7 +92,7 @@ export type ProveIdentityMessage = {
   type: 'PROVE_IDENTITY'
   payload: {
     challenge: Challenge
-    proof: Base58 // This is a signature
+    proof: Base64 // This is a signature
   }
 }
 
@@ -112,11 +116,11 @@ export type AcceptInvitationMessage = {
 export type InvitationAcceptanceEnvelope = {
   domain: 'localfirst-auth/invitation-acceptance'
   version: typeof CONNECTION_PROTOCOL_VERSION
-  invitationId: Base58
+  invitationId: Base64
   invitationKind: InvitationKind
-  claimDigest: Base58
-  identityNonce: Base58
-  inviteeNonce: Base58
+  claimDigest: Base64
+  identityNonce: Base64
+  inviteeNonce: Base64
   acceptorDeviceId: string
   serializedGraph: Uint8Array
   teamKeyring: Keyring
@@ -126,8 +130,10 @@ export type InvitationAcceptanceEnvelope = {
 export type AcceptInvitationPayload = {
   version: typeof CONNECTION_PROTOCOL_VERSION
   senderDeviceId: string
-  senderPublicKey: Base58
+  /** The acceptance envelope, encrypted with `kem` to the invitation's encryption key */
   encryptedAcceptance: Uint8Array
+  /** The sending device's (or server's) signature over the version, its id and `encryptedAcceptance` */
+  signature: Base64
 }
 // Synchronization
 

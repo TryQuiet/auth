@@ -142,8 +142,10 @@ removed without causing multiple checks to fail.
 
 A hash graph is just data and can be stored as JSON. It consists of a hash table of the encrypted
 links, plus a pointer to the **root** (the “founding” link added when the chain was created) and the
-**head(s)** (the most recent link(s) we know about). When stored, an encrypted graph might look like
-this:
+**head(s)** (the most recent link(s) we know about). Each link's body is encrypted with the
+symmetric key of the graph's keyset, and carries the `keyId` of that keyset (a hash of its public
+encryption key), so readers know which generation of keys to use. When stored, an encrypted graph
+might look like this:
 
 ```json
 {
@@ -151,18 +153,18 @@ this:
   "root": "4Sap2",
   "encryptedLinks": {
     "4Sap2": {
-      "senderPublicKey": "5t2H9", // the "sender" is the author of this link
-      "recipientPublicKey": "7QviM", // the "recipient" is the
+      "keyId": "7QviM", // which keys the body is encrypted with
+      "signature": "5t2H9", // the author's signature over the link's hash
       "encryptedBody": "3cYojt4cPMoHpc4..."
     },
     "BczbE": {
-      "senderPublicKey": "5t2H9",
-      "recipientPublicKey": "7QviM",
+      "keyId": "7QviM",
+      "signature": "2Pq8w",
       "encryptedBody": "9WpyqyBNRzr8eNG..."
     },
     "GXBWd": {
-      "senderPublicKey": "5t2H9",
-      "recipientPublicKey": "7QviM",
+      "keyId": "7QviM",
+      "signature": "Hn4Rk",
       "encryptedBody": "9WpyqYtSmSfnLEp..."
     }
   },
@@ -217,11 +219,15 @@ The resulting object might look like this:
     "name": "clfgydp6d0002l0onbtbrf24m",
     "generation": 0,
     "signature": { "publicKey": "598En...", "secretKey": "FXBZS..." },
-    "encryption": { "publicKey": "9hZJi...", "secretKey": "AVgZM..." },
+    "encryption": { "publicKey": "9hZJi...", "secretKey": "AVgZM..." }, // X-Wing
     "secretKey": "7FjrJ..."
   }
 }
 ```
+
+The encryption keypair is an X-Wing keypair (ML-KEM-768 combined with X25519), used with `kem`
+from `@localfirst/crypto`. Its public key is 1,216 bytes, so keysets are named elsewhere by `keyId`,
+a 32-byte hash of it.
 
 You'll also need a set of shared keys for the graph. These keys would be shared with all authorized users.
 

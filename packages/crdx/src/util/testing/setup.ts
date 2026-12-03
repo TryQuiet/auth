@@ -1,4 +1,4 @@
-import { fingerprint, type Base58 } from '@localfirst/crypto'
+import { fingerprint } from '@localfirst/crypto'
 import { assert } from '@localfirst/shared'
 import { arrayToMap } from './arrayToMap.js'
 import { type Signer } from 'graph/types.js'
@@ -38,18 +38,8 @@ export const setup = (...names: string[]) => {
   return testSigners
 }
 
-export const TEST_GRAPH_KEYS: KeysetWithSecrets = {
-  type: 'GRAPH',
-  name: 'GRAPH',
-  generation: 0,
-  signature: {
-    publicKey: 'GQrmBanGPSFBvZ4AHAoduk1jp7tXxa5fuzmWQTfbCbRT' as Base58,
-    secretKey:
-      'P7AgGTmMNedfpDixXF1rJgmVpyqAwCnGJRqyQzbm5wQbUnfoySAWMBzjxcm8USprqRNcW2ZoEEbzwPRX7EFuZkD' as Base58,
-  },
-  encryption: {
-    publicKey: '7QviM4tWnhSwrrmrZnqEm3vFWrp3nvFwdcQShaFZ7nXj' as Base58,
-    secretKey: 'HiFFKM6Eg1zkDHYkFcDLpEq7BM3k3FywHpj4zxQzVvHj' as Base58,
-  },
-  secretKey: 'GUg4dKHG1KWnysf4tsMtbBXvbuknj2q34qvjxYZzc5eP' as Base58,
-}
+/** Fixed graph keys for tests, derived from a constant seed. */
+export const TEST_GRAPH_KEYS: KeysetWithSecrets = createKeyset(
+  { type: 'GRAPH', name: 'GRAPH' },
+  'crdx test graph keys'
+)

@@ -1,8 +1,9 @@
 ## 🔑🗝 Keyset
 
 Each team, each role, each member, and each device has its own **keyset**. A keyset consists of two
-keypairs - one for asymmetric encryption and one for signatures - and one secret key for symmetric
-encryption.
+keypairs - an X-Wing (ML-KEM-768 + X25519) keypair for public-key encryption with `kem`, and an
+Ed25519 keypair for signatures - and one secret key for symmetric encryption. A keyset is named by
+its `keyId`, a hash of its encryption public key.
 
 ## Internal API
 

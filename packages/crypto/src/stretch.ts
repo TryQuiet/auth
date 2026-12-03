@@ -2,7 +2,7 @@
 
 import sodium from 'libsodium-wrappers-sumo'
 import { memoize } from '@localfirst/shared'
-import type { Password, Base58 } from './types.js'
+import type { Password } from './types.js'
 import { base58, keyToBytes } from './util/index.js'
 
 /**
@@ -11,7 +11,8 @@ import { base58, keyToBytes } from './util/index.js'
  */
 export const stretch = memoize((password: Password) => {
   const passwordBytes = typeof password === 'string' ? keyToBytes(password, 'utf8') : password
-  const salt = base58.decode('H5B4DLSXw5xwNYFdz1Wr6e' as Base58)
+  // A fixed salt, written in base58
+  const salt = base58.decode('H5B4DLSXw5xwNYFdz1Wr6e')
   if (passwordBytes.length >= 16) {
     // It's long enough -- just hash to expand it to 32 bytes
     return sodium.crypto_generichash(32, passwordBytes, salt)

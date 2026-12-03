@@ -17,7 +17,10 @@ The functions provided by this library encapsulate my preferred solutions to tho
 - All functions can accept either byte arrays or strings
 - All functions output strings
 - Human-facing text is encoded and decoded as `utf-8`
-- Keys and ciphers are encoded and decoded as `base58`
+- Keys, ciphers, signatures and hashes are encoded and decoded as URL-safe `base64` without padding
+  (`base64`), which takes time in proportion to the length. `base58` is still available for
+  strings that people read or type, such as invitation seeds: it leaves out characters that are
+  easy to confuse, but its cost grows with the square of the length.
 - Short passwords are stretched using the Argon2id algorithm
 
 ### Installation
@@ -89,6 +92,23 @@ const keyPair = asymmetric.keyPair()
 
 Note that asymmetric encryption keys cannot be used for signatures, and vice versa.
 
+#### Post-quantum encryption (X-Wing)
+
+`kem` encrypts to a public key like a sealed box, using the X-Wing KEM (ML-KEM-768 combined with X25519) and XChaCha20-Poly1305. A box stays closed unless both ML-KEM-768 and X25519 are broken, so one recorded today can't be opened later by breaking X25519 alone. There is no sender key: sign the payload if the recipient needs to know who sent it.
+
+```ts
+import { kem } from '@localfirst/crypto'
+
+const bob = kem.keyPair() // or kem.keyPair(seed)
+
+const encrypted = kem.encrypt({ secret: 'meet at dawn', recipientPublicKey: bob.publicKey })
+const decrypted = kem.decrypt({ cipher: encrypted, recipientSecretKey: bob.secretKey }) // 'meet at dawn'
+```
+
+X-Wing public keys are 1,216 bytes and secret keys 32 bytes; each box is about 1.2 KB larger than its payload. X-Wing keys can't be used with `asymmetric` or `signatures`, and vice versa.
+
+The ES module build of `libsodium-wrappers-sumo` 0.8 has no asm.js fallback. Where WebAssembly is unavailable (for example Node with `--jitless`, as on iOS), load its CommonJS build instead.
+
 #### Cryptographic signatures
 
 Alice signs a message using her private key:
@@ -134,3 +154,4 @@ const hash = crypto.hash(message, seed)
 - version 1 used `TweetNacl.js`
 - version 2+ uses `libsodium.js`.
 - version 3 uses msgpack rather than JSON.stringify to encode objects
+- version 6 encodes keys, ciphers, signatures and hashes as base64url rather than base58, and adds `kem` (X-Wing)

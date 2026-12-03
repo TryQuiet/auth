@@ -1,8 +1,8 @@
-import { asymmetric, signatures, LINK_AUTHORSHIP } from '@localfirst/crypto'
+import { symmetric, signatures, LINK_AUTHORSHIP } from '@localfirst/crypto'
 import { type EMPTY_GRAPH } from './createGraph.js'
 import { hashEncryptedLink } from './hashLink.js'
 import type { Action, EncryptedLink, Graph, Link, LinkBody, Signer } from './types.js'
-import type { KeysetWithSecrets } from 'keyset/index.js'
+import { keyId, type KeysetWithSecrets } from 'keyset/index.js'
 import type { UnixTimestamp } from 'util/index.js'
 
 export const append = <A extends Action, C>({
@@ -12,12 +12,7 @@ export const append = <A extends Action, C>({
   context = {} as C,
   keys,
 }: Params<A, C>): Graph<A, C> => {
-  // the "sender" of this encrypted link is the signer authoring the link
-  const { publicKey: senderPublicKey, secretKey: senderSecretKey } = signer.keys.encryption
-
-  // the "recipient" of this encrypted link is whoever knows the secret keys - e.g. in localfirst/auth, the current Team keys
-  const { publicKey: recipientPublicKey } = keys.encryption
-
+  // the link is readable by whoever holds `keys` - e.g. in localfirst/auth, the current Team keys
   // create unencrypted body
   const body: LinkBody<A, C> = {
     ...action,
@@ -28,11 +23,7 @@ export const append = <A extends Action, C>({
   }
 
   // create encrypted body
-  const encryptedBody = asymmetric.encryptBytes({
-    secret: body,
-    recipientPublicKey,
-    senderSecretKey,
-  })
+  const encryptedBody = symmetric.encryptBytes(body, keys.secretKey)
 
   // the link's hash is calculated over the encrypted body
   const hash = hashEncryptedLink(encryptedBody)
@@ -47,8 +38,7 @@ export const append = <A extends Action, C>({
     body,
   }
   const encryptedLink: EncryptedLink = {
-    senderPublicKey,
-    recipientPublicKey,
+    keyId: keyId(keys),
     encryptedBody,
     signature,
   }

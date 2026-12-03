@@ -1,4 +1,5 @@
-import { createTeam, device, loadTeam } from '@localfirst/auth'
+import { createTeam, createUser, deriveUserId, device, loadTeam } from '@localfirst/auth'
+import { base64 } from '@localfirst/crypto'
 import { type ShareId } from '@localfirst/auth-provider-automerge-repo'
 import { eventPromise } from '@localfirst/shared'
 import { expect, it } from 'vitest'
@@ -60,7 +61,7 @@ it('Alice can create a team and manually register it with the server ', async ()
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        serializedGraph: team.save(),
+        serializedGraph: base64.encode(team.save()),
         teamKeyring: team.teamKeyring(),
       }),
     })
@@ -92,7 +93,7 @@ it('Alice can create a team and manually register it with the server ', async ()
 //     method: 'POST',
 //     headers: { 'Content-Type': 'application/json' },
 //     body: JSON.stringify({
-//       serializedGraph: team.save(),
+//       serializedGraph: base64.encode(team.save()),
 //       teamKeyring: team.teamKeyring(),
 //     }),
 //   })
@@ -109,6 +110,29 @@ it('Alice can create a team and manually register it with the server ', async ()
 //   // await handle.doc()
 // })
 
+it('registers a team too big to send as a JSON array of bytes', async () => {
+  const { users } = await setup(['alice'])
+  const { alice } = users
+  const team = createTeam('big team', { user: alice.user, device: alice.device })
+
+  // Enough members that the graph, written out in JSON one byte at a time (as registration used to
+  // send it), would be over the server's 10 MB limit. In base64url it's about 1.4 MB.
+  for (let i = 0; i < 80; i++) {
+    const firstUseDevice = device.createFirstUseDevice({ deviceName: `member ${i}'s device` })
+    const userId = deriveUserId(firstUseDevice.deviceId)
+    const memberDevice = device.redactDevice({ ...firstUseDevice, userId })
+    team.addForTesting(createUser(`member ${i}`, userId), [], memberDevice)
+  }
+
+  expect(JSON.stringify(team.save()).length).toBeGreaterThan(10 * 1024 * 1024)
+
+  await alice.authProvider.registerTeam(team)
+
+  // The server has the team, so Alice can authenticate with it
+  const { peerId } = await eventPromise(alice.repo.networkSubsystem, 'peer')
+  expect(peerId).toEqual(host)
+}, 60_000)
+
 it(`Eve can't replace the team on the sync server`, async () => {
   const { users, url } = await setup(['alice', 'eve'])
   const { alice } = users
@@ -122,7 +146,7 @@ it(`Eve can't replace the team on the sync server`, async () => {
 
   team.addServer({ ...serverRecord, host })
 
-  const serializedGraph = team.save()
+  const serializedGraph = base64.encode(team.save())
   const teamKeyring = team.teamKeyring()
 
   await fetch(`http://${url}/teams`, {

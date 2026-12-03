@@ -1,5 +1,5 @@
-import { createKeyset } from '@localfirst/crdx'
-import { asymmetric, base58, keyToBytes } from '@localfirst/crypto'
+import { createKeyset, keyId } from '@localfirst/crdx'
+import { base64, kem, keyToBytes } from '@localfirst/crypto'
 import { pack, unpack } from 'msgpackr'
 import { describe, expect, it } from 'vitest'
 import {
@@ -37,7 +37,7 @@ describe('lockbox', () => {
     )
 
     expect(keysetCommitment(keys)).toMatchInlineSnapshot(
-      `"Hp2bTccn1BsfpHpYZ7wk5kzG2iMCsgRZtnADb5DTH8CF"`
+      `"Mgqu4MEmrK2iblpSxhssB8wgGMq36eSiyxvxhJJCv3Y"`
     )
 
     const other = createKeyset(
@@ -87,11 +87,30 @@ describe('lockbox', () => {
     const adminKeys = createKeyset({ type: KeyType.ROLE, name: ADMIN })
     const forgedManifestKeys = createKeyset({ type: KeyType.ROLE, name: ADMIN })
     const box = create(adminKeys, bob.user.keys)
-    box.contents.publicKey = forgedManifestKeys.encryption.publicKey
+    box.contents.keyId = keyId(forgedManifestKeys)
 
     expect(() => open(box, bob.user.keys)).toThrow('The lockbox contents do not match its manifest')
   })
 
+  it('names its recipient and contents by key id only', () => {
+    const adminKeys = createKeyset({ type: KeyType.ROLE, name: ADMIN })
+    const box = create(adminKeys, bob.user.keys)
+    expect(Object.keys(box).sort()).toEqual(['contents', 'encryptedPayload', 'recipient'])
+    expect(box.recipient).toEqual({
+      type: bob.user.keys.type,
+      name: bob.user.keys.name,
+      generation: bob.user.keys.generation,
+      keyId: keyId(bob.user.keys),
+    })
+    expect(box.contents.keyId).toBe(keyId(adminKeys))
+    // No public keys anywhere outside the ciphertext
+    expect(isKeyManifest({ ...box.contents, publicKey: adminKeys.encryption.publicKey })).toBe(
+      false
+    )
+    const outside = JSON.stringify({ recipient: box.recipient, contents: box.contents })
+    expect(outside).not.toContain(adminKeys.encryption.publicKey)
+    expect(outside).not.toContain(bob.user.keys.encryption.publicKey)
+  })
   it.each([
     ['type', 'OTHER'],
     ['name', 'OTHER'],
@@ -180,19 +199,27 @@ describe('lockbox', () => {
     )
   })
 
-  it('strips a content commitment when a KeyManifest is reused as a recipient', () => {
+  it('can be addressed to the keys a manifest names, but not to the manifest', () => {
     const originalKeys = createKeyset({ type: KeyType.ROLE, name: ADMIN })
     const original = create(originalKeys, bob.user.keys)
     const nextKeys = createKeyset({ type: KeyType.ROLE, name: MANAGERS })
-    const next = create(nextKeys, original.contents)
 
+    // A manifest only names keys; there is no public key in it to encrypt to.
+    expect(() => create(nextKeys, original.contents as any)).toThrow(
+      'The lockbox recipient keys are invalid'
+    )
+    expect(() => create(nextKeys, original.recipient as any)).toThrow(
+      'The lockbox recipient keys are invalid'
+    )
+
+    const next = create(nextKeys, originalKeys)
     expect(next.recipient).toEqual({
       type: original.contents.type,
       name: original.contents.name,
       generation: original.contents.generation,
-      publicKey: original.contents.publicKey,
+      keyId: original.contents.keyId,
     })
-    expect(Object.keys(next.recipient).sort()).toEqual(['generation', 'name', 'publicKey', 'type'])
+    expect(open(next, originalKeys)).toEqual(nextKeys)
   })
 
   it('rejects malformed and mismatched content keypairs at creation', () => {
@@ -208,7 +235,7 @@ describe('lockbox', () => {
     }
     const shortSymmetric = {
       ...keys,
-      secretKey: base58.encode(keyToBytes(keys.secretKey).slice(1)),
+      secretKey: base64.encode(keyToBytes(keys.secretKey).slice(1)),
     }
 
     expect(() => create(badEncryption, bob.user.keys)).toThrow(
@@ -254,7 +281,8 @@ describe('lockbox', () => {
     const lockbox = create(adminKeys, bob.user.keys)
 
     const newKeys = createKeyset({ type: KeyType.ROLE, name: MANAGERS })
-    const tryToRotate = () => rotate({ oldLockbox: lockbox, newContents: newKeys })
+    const tryToRotate = () =>
+      rotate({ oldLockbox: lockbox, newContents: newKeys, recipientKeys: bob.user.keys })
     expect(tryToRotate).toThrow()
   })
 })
@@ -262,11 +290,8 @@ describe('lockbox', () => {
 const legitimateKeys = createKeyset({ type: KeyType.ROLE, name: ADMIN })
 
 const reseal = (box: Lockbox, contents: unknown) => {
-  const ephemeral = asymmetric.keyPair()
-  box.encryptionKey.publicKey = ephemeral.publicKey
-  box.encryptedPayload = asymmetric.encryptBytes({
+  box.encryptedPayload = kem.encryptBytes({
     secret: contents,
     recipientPublicKey: bob.user.keys.encryption.publicKey,
-    senderSecretKey: ephemeral.secretKey,
   })
 }

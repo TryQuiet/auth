@@ -3,13 +3,17 @@ import {
   append,
   createKeyring,
   hashEncryptedLink,
+  keyId,
+  redactKeys,
   type EncryptedLink,
   type Hash,
   type Keyring,
+  type Keyset,
   type KeysetWithSecrets,
   type Signer,
 } from '@localfirst/crdx'
-import { asymmetric, signatures, LINK_AUTHORSHIP } from '@localfirst/crypto'
+import { type KeyManifest, type RecipientManifest } from 'lockbox/types.js'
+import { symmetric, signatures, LINK_AUTHORSHIP } from '@localfirst/crypto'
 import * as teams from 'team/index.js'
 import { serializeTeamGraph } from 'team/serialize.js'
 import {
@@ -72,29 +76,20 @@ export const forge = ({
 export const buildEncryptedLink = ({
   body,
   teamKeys,
-  senderKeys,
   signWith,
 }: {
   body: TeamLinkBody
   teamKeys: KeysetWithSecrets
 
-  /** The crypto_box sender. Any keypair will do — the recipient derives the same shared secret. */
-  senderKeys: KeysetWithSecrets
-
   /** The keys the signature is made with. */
   signWith: KeysetWithSecrets
 }) => {
-  const encryptedBody = asymmetric.encryptBytes({
-    secret: body,
-    recipientPublicKey: teamKeys.encryption.publicKey,
-    senderSecretKey: senderKeys.encryption.secretKey,
-  })
+  const encryptedBody = symmetric.encryptBytes(body, teamKeys.secretKey)
   const hash = hashEncryptedLink(encryptedBody)
   const encryptedLink: EncryptedLink = {
     encryptedBody,
     signature: signatures.sign(hash, signWith.signature.secretKey, LINK_AUTHORSHIP),
-    senderPublicKey: senderKeys.encryption.publicKey,
-    recipientPublicKey: teamKeys.encryption.publicKey,
+    keyId: keyId(teamKeys),
   }
   return { hash, body, encryptedLink }
 }
@@ -175,4 +170,36 @@ export const expectRejectedEverywhere = ({
     message
   )
   expect(() => teams.load(forged, loader.localContext, keyring)).toThrow(message)
+}
+
+/** Makes a lockbox's contents manifest advertise other keys (a keyset, or another manifest's). */
+export const advertise = (
+  manifest: KeyManifest,
+  source: Keyset | KeysetWithSecrets | KeyManifest
+) => {
+  manifest.keyId = 'commitment' in source ? source.keyId : keyId(source)
+}
+
+/**
+ * The public keys a lockbox recipient manifest names. A lockbox names its recipient only by key id,
+ * so a test that re-addresses new keys to an existing lockbox's recipient has to find the keys:
+ * members', devices' and servers' are in the team state, and ROLE and TEAM keys are whatever the
+ * given replica can open. (An attacker who isn't an admin can't encrypt to the admin role; tests
+ * that model one with an admin's replica give the attacker more than it has.)
+ */
+export const keysFor = (team: teams.Team, recipient: RecipientManifest): Keyset => {
+  const { state } = team
+  const candidates: Keyset[] = [
+    ...state.members.map(member => member.keys),
+    ...state.members.flatMap(member => (member.devices ?? []).map(device => device.keys)),
+    ...state.servers.map(server => server.keys),
+  ]
+  const keys = candidates.find(candidate => keyId(candidate) === recipient.keyId)
+  if (keys !== undefined) return keys
+
+  const scope = { type: recipient.type, name: recipient.name, generation: recipient.generation }
+  const shared = redactKeys(team.keys(scope))
+  if (keyId(shared) === recipient.keyId) return shared
+
+  throw new Error(`No public keys for ${recipient.type}:${recipient.name}`)
 }

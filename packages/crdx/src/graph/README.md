@@ -61,18 +61,18 @@ A link is an object that looks like this:
 
 ```ts
 {
-  hash: Base58
+  hash: Base64
   body: {
     type: string
     payload: any
     context: Context
     timestamp: UnixTimestamp
-    prev: Base58
+    prev: Base64
   }
   signed: {
-    signature: Base58
+    signature: Base64
     userName: string
-    key: Base58
+    key: Base64
   }
 }
 ```

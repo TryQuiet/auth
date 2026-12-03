@@ -1,4 +1,4 @@
-import { append, createKeyring, createKeyset, merge } from '@localfirst/crdx'
+import { append, createKeyring, createKeyset, keyId, merge } from '@localfirst/crdx'
 import * as lockbox from 'lockbox/index.js'
 import * as teams from 'team/index.js'
 import { serializeTeamGraph } from 'team/serialize.js'
@@ -6,6 +6,7 @@ import type { TeamAction, TeamGraph } from 'team/types.js'
 import { KeyType } from 'util/index.js'
 import { setup } from 'util/testing/index.js'
 import { describe, expect, it } from 'vitest'
+import { advertise } from './forgeHelpers.js'
 
 const CHANNEL = 'committed-channel'
 
@@ -25,7 +26,7 @@ describe('complete-keyset manifest authorization', () => {
       alice.team.state.lockboxes.some(
         ({ contents, recipient: manifest }) =>
           contents.commitment === redistributed.contents.commitment &&
-          manifest.publicKey === bob.user.keys.encryption.publicKey
+          manifest.keyId === keyId(bob.user.keys)
       )
     ).toBe(true)
     expect(lockbox.open(redistributed, bob.user.keys)).toEqual(established)
@@ -46,7 +47,7 @@ describe('complete-keyset manifest authorization', () => {
       'conflicting-history'
     )
     const forged = lockbox.create(conflictingHistorical, alice.team.members(alice.userId).keys)
-    forged.contents.publicKey = establishedGenerationZero.encryption.publicKey
+    advertise(forged.contents, establishedGenerationZero)
 
     expect(() =>
       alice.team.dispatch({
@@ -120,7 +121,7 @@ describe('complete-keyset manifest authorization', () => {
       }
       // Make both manifests advertise the same encryption public key. Authorization must still
       // identify their different signature/symmetric material through the commitments.
-      distributions.second.contents.publicKey = distributions.first.contents.publicKey
+      advertise(distributions.second.contents, distributions.first.contents)
 
       expect(() =>
         alice.team.dispatch({
@@ -170,7 +171,7 @@ describe('complete-keyset manifest authorization', () => {
     const exact = lockbox.create(established, bob.user.keys)
     const conflictingKeys = createKeyset({ type: KeyType.ROLE, name: CHANNEL }, 'ordered-conflict')
     const conflicting = lockbox.create(conflictingKeys, bob.user.keys)
-    conflicting.contents.publicKey = exact.contents.publicKey
+    advertise(conflicting.contents, exact.contents)
 
     const post = (graph: TeamGraph, box: lockbox.Lockbox, signer: typeof alice.signer) =>
       append({
@@ -208,7 +209,7 @@ describe('complete-keyset manifest authorization', () => {
         loaded.state.lockboxes.some(
           ({ contents, recipient: manifest }) =>
             contents.commitment === exact.contents.commitment &&
-            manifest.publicKey === bob.user.keys.encryption.publicKey
+            manifest.keyId === keyId(bob.user.keys)
         )
       ).toBe(true)
     }

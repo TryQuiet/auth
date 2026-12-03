@@ -1,5 +1,5 @@
 import { createKeyset } from '@localfirst/crdx'
-import { asymmetric } from '@localfirst/crypto'
+import { kem } from '@localfirst/crypto'
 import { create, open } from 'lockbox/index.js'
 import { appendLockboxes, snapshotLockboxes } from 'lockbox/snapshot.js'
 import { keyMap as selectKeyMap } from 'team/selectors/keyMap.js'
@@ -22,7 +22,7 @@ describe('team-owned checked key selection', () => {
     const recipient = checkedKeys.import(createKeyset({ type: 'DEVICE', name: 'phone' }))
     const role = createKeyset({ type: 'ROLE', name: 'member' })
     const state = stateWith(snapshotLockboxes([create(role, recipient)]))
-    const decrypt = vi.spyOn(asymmetric, 'decryptBytes')
+    const decrypt = vi.spyOn(kem, 'decryptBytes')
     try {
       for (let i = 0; i < 1000; i++) expect(keyMap(state, recipient).ROLE.member[0]).toEqual(role)
       expect(decrypt).toHaveBeenCalledTimes(1)
@@ -44,7 +44,7 @@ describe('team-owned checked key selection', () => {
     const role = createKeyset({ type: 'ROLE', name: 'member' })
     const base = snapshotLockboxes([create(role, recipient)])
     const unrelated = create(role, other)
-    const decrypt = vi.spyOn(asymmetric, 'decryptBytes')
+    const decrypt = vi.spyOn(kem, 'decryptBytes')
     try {
       expect(keyMap(stateWith(base), recipient).ROLE.member[0]).toEqual(role)
       const extended = appendLockboxes(base, [unrelated])

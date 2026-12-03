@@ -7,7 +7,7 @@ import type {
 } from '@automerge/automerge-repo'
 import { EventEmitter } from '@herbcaudill/eventemitter42'
 import * as Auth from '@localfirst/auth'
-import { hash } from '@localfirst/crypto'
+import { base64, hash } from '@localfirst/crypto'
 import { debug, memoize, pause } from '@localfirst/shared'
 import { type AbstractConnection } from 'AbstractConnection.js'
 import { AnonymousConnection } from 'AnonymousConnection.js'
@@ -77,7 +77,7 @@ export class AuthProvider extends EventEmitter<AuthProviderEvents> {
   readonly #storedMessages = new CompositeMap<[ShareId, PeerId], Uint8Array[]>()
   readonly #peers = new Map<NetworkAdapter, PeerId[]>()
   readonly #server: string[]
-  readonly #peerShareIdHashes = new Map<PeerId, Set<Auth.Base58>>()
+  readonly #peerShareIdHashes = new Map<PeerId, Set<Auth.Base64>>()
 
   #log = log
 
@@ -247,14 +247,17 @@ export class AuthProvider extends EventEmitter<AuthProviderEvents> {
       team.addServer({ ...serverRecord, host: hostname })
 
       // register the team with the server
-      await fetch(`${origin}/teams`, {
+      const registration = await fetch(`${origin}/teams`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          serializedGraph: team.save(),
+          serializedGraph: base64.encode(team.save()),
           teamKeyring: team.teamKeyring(),
         }),
       })
+      if (!registration.ok) {
+        throw new Error(`Couldn't register the team with ${origin}: ${registration.status}`)
+      }
     })
     await Promise.all(registrations)
   }

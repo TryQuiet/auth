@@ -1,5 +1,5 @@
-import type { Keyring } from '@localfirst/crdx'
-import { asymmetric, base58, type Base58 } from '@localfirst/crypto'
+import type { Keyring, Keyset } from '@localfirst/crdx'
+import { INVITATION_ACCEPTANCE, base64, kem, signatures, type Base64 } from '@localfirst/crypto'
 import { assert } from '@localfirst/shared'
 import type { DeviceWithSecrets, FirstUseDeviceWithSecrets } from 'device/index.js'
 import {
@@ -36,15 +36,17 @@ import {
  * for which handshake. The seed itself is a bearer secret (the inviter knows it, and it can leak),
  * so this message is built to prove more than "someone knows the seed":
  *
- * - Confidentiality: the graph and keyring travel only inside a ciphertext encrypted to an
- *   ephemeral key derived from the seed; an eavesdropper on the transport learns nothing but the
- *   sender's device id and public key.
+ * - Confidentiality: the graph and keyring travel only inside an X-Wing (`kem`) ciphertext
+ *   encrypted to an ephemeral key derived from the seed; an eavesdropper on the transport learns
+ *   nothing but the sender's device id.
  * - Session binding: the encrypted envelope repeats the invitation id, both peers' handshake
  *   nonces, and a digest of the invitee's exact identity claim, so a recorded acceptance cannot
  *   be replayed into another session and cannot stand in for accepting a different identity.
- * - Sender authentication: decryption authenticates the sender's encryption key, the envelope
+ * - Sender authentication: a `kem` box doesn't say who made it, and the invitation's encryption key
+ *   is public on the graph, so the sender signs the ciphertext with its signing key. The envelope
  *   names the sending device, and the invitee requires that device to be active in the very graph
- *   being delivered (`invitationAcceptanceSenderIsActive`).
+ *   being delivered, and the signature to verify under the signing key that graph registers for it
+ *   (`invitationAcceptanceSenderIsActive`).
  * - Strictness: the outer payload and the decrypted envelope must match their schemas exactly —
  *   unknown fields, missing fields, or other versions are rejected outright.
  *
@@ -81,7 +83,7 @@ export const createInvitationAcceptance = ({
     'Invitation does not contain an encryption key'
   )
 
-  const { id: senderDeviceId, encryptionKeys } = acceptanceSender(sender)
+  const { id: senderDeviceId, signatureSecretKey } = acceptanceSender(sender)
   const acceptance: InvitationAcceptanceEnvelope = {
     domain: INVITATION_ACCEPTANCE_DOMAIN,
     version: INVITATION_ACCEPTANCE_VERSION,
@@ -95,17 +97,28 @@ export const createInvitationAcceptance = ({
     teamKeyring,
   }
 
+  const encryptedAcceptance = kem.encryptBytes({
+    secret: acceptance,
+    recipientPublicKey: invitation.encryptionPublicKey,
+  })
   return {
     version: INVITATION_ACCEPTANCE_VERSION,
     senderDeviceId,
-    senderPublicKey: encryptionKeys.publicKey,
-    encryptedAcceptance: asymmetric.encryptBytes({
-      secret: acceptance,
-      recipientPublicKey: invitation.encryptionPublicKey,
-      senderSecretKey: encryptionKeys.secretKey,
-    }),
+    encryptedAcceptance,
+    signature: signatures.sign(
+      signedAcceptance(senderDeviceId, encryptedAcceptance),
+      signatureSecretKey,
+      INVITATION_ACCEPTANCE
+    ),
   }
 }
+
+/** What the sender signs: everything in the outer payload except the signature. */
+const signedAcceptance = (senderDeviceId: string, encryptedAcceptance: Uint8Array) => [
+  INVITATION_ACCEPTANCE_VERSION,
+  senderDeviceId,
+  encryptedAcceptance,
+]
 
 type OpenInvitationAcceptanceOptions = {
   payload: AcceptInvitationPayload
@@ -124,10 +137,9 @@ export const openInvitationAcceptance = ({
   assertAcceptInvitationPayload(payload)
 
   const starterKeys = generateStarterKeys(invitationSeed)
-  const decrypted = asymmetric.decryptBytes({
+  const decrypted = kem.decryptBytes({
     cipher: payload.encryptedAcceptance,
     recipientSecretKey: starterKeys.encryption.secretKey,
-    senderPublicKey: payload.senderPublicKey,
   })
   assertInvitationAcceptance(decrypted)
 
@@ -158,8 +170,8 @@ export const openInvitationAcceptance = ({
 
 /**
  * Verifies the acceptance's sender against the delivered graph: the device id named inside the
- * tamper-proof envelope must match the outer payload's sender fields, and the resolved team state
- * must register exactly that encryption key under that device or server id.
+ * encrypted envelope must match the outer payload's sender id, and the payload's signature must
+ * verify under the signing key the resolved team state registers for that device or server id.
  *
  * The "one active device" this resolves to is deterministic, not assumed. Ids cannot be chosen to
  * collide (a device or server id is the fingerprint of its own keys), re-registering an existing
@@ -175,31 +187,38 @@ export const invitationAcceptanceSenderIsActive = (
 ): boolean => {
   if (acceptance.acceptorDeviceId !== payload.senderDeviceId) return false
 
+  const keys = registeredSenderKeys(state, payload.senderDeviceId)
+  if (keys === undefined) return false
+
+  return signatures.verify({
+    payload: signedAcceptance(payload.senderDeviceId, payload.encryptedAcceptance),
+    signature: payload.signature,
+    publicKey: keys.signature,
+    context: INVITATION_ACCEPTANCE,
+  })
+}
+
+const registeredSenderKeys = (state: TeamState, id: string): Keyset | undefined => {
   try {
-    return select.device(state, payload.senderDeviceId).keys.encryption === payload.senderPublicKey
+    return select.device(state, id).keys
   } catch {
     try {
-      return (
-        select.server(state, payload.senderDeviceId).identityKeys.encryption ===
-        payload.senderPublicKey
-      )
+      return select.server(state, id).identityKeys
     } catch {
-      return false
+      return undefined
     }
   }
 }
 
-const acceptanceSender = (
-  sender: AcceptanceSender
-): { id: string; encryptionKeys: { publicKey: Base58; secretKey: Base58 } } =>
+const acceptanceSender = (sender: AcceptanceSender): { id: string; signatureSecretKey: Base64 } =>
   'serverId' in sender
-    ? { id: sender.serverId, encryptionKeys: sender.identityKeys.encryption }
-    : { id: sender.deviceId, encryptionKeys: sender.keys.encryption }
+    ? { id: sender.serverId, signatureSecretKey: sender.identityKeys.signature.secretKey }
+    : { id: sender.deviceId, signatureSecretKey: sender.keys.signature.secretKey }
 
 const ACCEPT_INVITATION_PAYLOAD_KEYS = [
   'encryptedAcceptance',
   'senderDeviceId',
-  'senderPublicKey',
+  'signature',
   'version',
 ] as const
 
@@ -237,8 +256,8 @@ function assertAcceptInvitationPayload(value: unknown): asserts value is AcceptI
     'Invalid invitation acceptance sender ID'
   )
   protocolAssert(
-    typeof value.senderPublicKey === 'string' && base58.detect(value.senderPublicKey),
-    'Invalid invitation acceptance sender key'
+    typeof value.signature === 'string' && base64.detect(value.signature),
+    'Invalid invitation acceptance signature'
   )
   protocolAssert(
     value.encryptedAcceptance instanceof Uint8Array,
@@ -257,7 +276,7 @@ function assertInvitationAcceptance(value: unknown): asserts value is Invitation
     'Unsupported invitation acceptance'
   )
   protocolAssert(
-    typeof value.invitationId === 'string' && base58.detect(value.invitationId),
+    typeof value.invitationId === 'string' && base64.detect(value.invitationId),
     'Invalid invitation acceptance ID'
   )
   protocolAssert(
@@ -265,15 +284,15 @@ function assertInvitationAcceptance(value: unknown): asserts value is Invitation
     'Invalid invitation acceptance kind'
   )
   protocolAssert(
-    typeof value.claimDigest === 'string' && base58.detect(value.claimDigest),
+    typeof value.claimDigest === 'string' && base64.detect(value.claimDigest),
     'Invalid invitation acceptance claim digest'
   )
   protocolAssert(
-    typeof value.identityNonce === 'string' && base58.detect(value.identityNonce),
+    typeof value.identityNonce === 'string' && base64.detect(value.identityNonce),
     'Invalid invitation acceptance identity nonce'
   )
   protocolAssert(
-    typeof value.inviteeNonce === 'string' && base58.detect(value.inviteeNonce),
+    typeof value.inviteeNonce === 'string' && base64.detect(value.inviteeNonce),
     'Invalid invitation acceptance invitee nonce'
   )
   protocolAssert(

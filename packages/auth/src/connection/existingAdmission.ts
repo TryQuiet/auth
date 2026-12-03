@@ -1,5 +1,5 @@
 import { getSequence } from '@localfirst/crdx'
-import type { Base58 } from '@localfirst/crypto'
+import type { Base64 } from '@localfirst/crypto'
 import type { InvitationClaim } from 'invitation/index.js'
 import { isEqual } from 'lodash-es'
 import type { Team } from 'team/index.js'
@@ -64,7 +64,7 @@ export const findExistingAdmission = ({
   claim,
 }: {
   team: Team
-  invitationId: Base58
+  invitationId: Base64
   claim: InvitationClaim
 }): TeamLink | undefined => {
   const admissionType = claim.invitationKind === 'member' ? 'ADMIT_MEMBER' : 'ADMIT_DEVICE'
@@ -91,7 +91,7 @@ const identityIsExactlyRegistered = ({
   claim,
 }: {
   team: Team
-  invitationId: Base58
+  invitationId: Base64
   claim: InvitationClaim
 }): boolean => {
   if (claim.invitationKind === 'member') {

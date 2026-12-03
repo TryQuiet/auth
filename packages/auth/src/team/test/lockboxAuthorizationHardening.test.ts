@@ -1,13 +1,16 @@
-import { append, createKeyring, createKeyset, merge } from '@localfirst/crdx'
+import { append, createKeyring, createKeyset, keyId, merge } from '@localfirst/crdx'
+import { redactDevice } from 'device/index.js'
 import * as lockbox from 'lockbox/index.js'
 import { createServer, redactServer } from 'server/index.js'
 import * as teams from 'team/index.js'
+import { redactUser } from 'team/redactUser.js'
 import { serializeTeamGraph } from 'team/serialize.js'
 import type { TeamAction } from 'team/types.js'
 import { KeyType } from 'util/index.js'
 import { setup } from 'util/testing/index.js'
 import { describe, expect, it } from 'vitest'
 import { memberAdmission } from './helpers.js'
+import { advertise, keysFor } from './forgeHelpers.js'
 
 const CHANNEL = 'authorization-hardening-channel'
 
@@ -91,7 +94,7 @@ describe('lockbox authorization hardening', () => {
 
     const forged = current.map(previous => {
       if (previous.recipient.type !== KeyType.USER || previous.recipient.name !== charlie.userId) {
-        return lockbox.create(nextKeys, previous.recipient)
+        return lockbox.create(nextKeys, keysFor(alice.team, previous.recipient))
       }
 
       const poisoned = lockbox.create(nextKeys, attackerRecipient)
@@ -122,6 +125,33 @@ describe('lockbox authorization hardening', () => {
     ).toBe(false)
   })
 
+  // Lockboxes name keys by key id. An identity lockbox is only accepted if the key id it names is
+  // the one the action declares for that identity: here an admin's ADD_MEMBER registers Carol's
+  // keys but delivers a different USER keyset to her device under her name.
+  it('drops an identity lockbox whose manifest names other keys than the action declares', () => {
+    const { alice, carol } = setup('alice', { user: 'carol', member: false })
+    const otherKeys = createKeyset({ type: KeyType.USER, name: carol.userId }, 'not-carols-keys')
+    const device = redactDevice(carol.device)
+    const member = { ...redactUser(carol.user), roles: [], devices: [device] }
+    const honest = lockbox.create(carol.user.keys, device.keys)
+    const poisoned = lockbox.create(otherKeys, device.keys)
+    expect(poisoned.contents.keyId).not.toBe(honest.contents.keyId)
+
+    const added = (lockboxes: lockbox.Lockbox[]) => {
+      const { team } = setup('alice').alice
+      const before = team.state.lockboxes.length
+      team.dispatch({ type: 'ADD_MEMBER', payload: { member, roles: [], lockboxes } })
+      expect(team.has(carol.userId)).toBe(true)
+      return team.state.lockboxes.slice(before)
+    }
+
+    expect(added([honest]).map(({ contents }) => contents.commitment)).toEqual([
+      honest.contents.commitment,
+    ])
+    expect(added([poisoned])).toEqual([])
+    expect(alice.team.has(carol.userId)).toBe(false)
+  })
+
   it('does not let an unrelated member pre-seed a future USER generation', () => {
     const { alice, bob } = setup('alice', { user: 'bob', admin: false })
     const nextKeys = createKeyset(
@@ -137,7 +167,7 @@ describe('lockbox authorization hardening', () => {
     const poisoned = lockbox.create(poisonedKeys, bob.user.keys)
     // Even knowing the public encryption key Alice will advertise must not let Bob bind a
     // different complete keyset commitment before Alice's CHANGE_MEMBER_KEYS link.
-    poisoned.contents.publicKey = nextKeys.encryption.publicKey
+    advertise(poisoned.contents, nextKeys)
 
     const attack = append({
       graph: alice.team.graph,
@@ -176,7 +206,7 @@ describe('lockbox authorization hardening', () => {
     )
     poisonedKeys.generation = 1
     const poisoned = lockbox.create(poisonedKeys, bob.user.keys)
-    poisoned.contents.publicKey = nextKeys.encryption.publicKey
+    advertise(poisoned.contents, nextKeys)
 
     const attackBranch = append({
       graph: base,
@@ -222,7 +252,7 @@ describe('lockbox authorization hardening', () => {
     )
     poisonedKeys.generation = 1
     const poisoned = lockbox.create(poisonedKeys, bob.user.keys)
-    poisoned.contents.publicKey = nextKeys.encryption.publicKey
+    advertise(poisoned.contents, nextKeys)
 
     const attack = append({
       graph: alice.team.graph,
@@ -254,7 +284,7 @@ describe('lockbox authorization hardening', () => {
       'admission-pre-poison'
     )
     const poisoned = lockbox.create(poisonedKeys, claim.device.keys)
-    poisoned.contents.publicKey = claim.memberKeys.encryption
+    advertise(poisoned.contents, claim.memberKeys)
     const teamForBob = lockbox.create(alice.team.teamKeys(), claim.memberKeys)
 
     expect(() =>
@@ -285,7 +315,7 @@ describe('lockbox authorization hardening', () => {
         ({ contents, recipient }) =>
           contents.type === KeyType.USER &&
           contents.name === bob.userId &&
-          recipient.publicKey === bob.device.keys.encryption.publicKey
+          recipient.keyId === keyId(bob.device.keys)
       )
     ).toBe(true)
   })
@@ -374,7 +404,9 @@ describe('lockbox authorization hardening', () => {
     )
     const nextKeys = createKeyset({ type: KeyType.ROLE, name: CHANNEL }, 'malformed-rotation')
     nextKeys.generation = 1
-    const next = current.map(({ recipient }) => lockbox.create(nextKeys, recipient))
+    const next = current.map(({ recipient }) =>
+      lockbox.create(nextKeys, keysFor(alice.team, recipient))
+    )
     const malformed = { ...next.pop(), recipient: null }
 
     expect(() =>

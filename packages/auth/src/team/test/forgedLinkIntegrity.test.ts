@@ -1,5 +1,5 @@
-import { createKeyring, hashEncryptedLink } from '@localfirst/crdx'
-import { asymmetric, signatures, LINK_AUTHORSHIP } from '@localfirst/crypto'
+import { createKeyring, keyId } from '@localfirst/crdx'
+import { symmetric, signatures, LINK_AUTHORSHIP } from '@localfirst/crypto'
 import * as teams from 'team/index.js'
 import { serializeTeamGraph } from 'team/serialize.js'
 import type { TeamAction } from 'team/types.js'
@@ -43,17 +43,15 @@ describe('forged link integrity', () => {
     const { alice, bob, charlie } = setup('alice', 'bob', 'charlie')
 
     // 🦹‍♀️ In flight, the link's ciphertext is swapped for a new one saying something else. It's
-    // encrypted correctly, to the right team, with a real member's sender key — it just isn't the
-    // bytes this hash names.
+    // encrypted correctly, with the team's keys — it just isn't the bytes this hash names.
     const tampered = inFlight(alice, ADD_MANAGERS)
     const [head] = tampered.head
     const body = { ...tampered.links[head].body } as any
     body.payload = { ...body.payload, roleName: 'attacker-chosen-role' }
-    tampered.encryptedLinks[head].encryptedBody = asymmetric.encryptBytes({
-      secret: body,
-      recipientPublicKey: alice.team.teamKeys().encryption.publicKey,
-      senderSecretKey: alice.device.keys.encryption.secretKey,
-    })
+    tampered.encryptedLinks[head].encryptedBody = symmetric.encryptBytes(
+      body,
+      alice.team.teamKeys().secretKey
+    )
 
     // A link *is* its hash. Rewriting what the hash points at doesn't rewrite the link.
     expectRejectedEverywhere({
@@ -76,11 +74,12 @@ describe('forged link integrity', () => {
     bytes[byteIndex] = bytes[byteIndex] === 0 ? 1 : 0
     tampered.encryptedLinks[head].encryptedBody = bytes
 
+    // The last bytes are the cipher's authentication tag, so decryption is what notices.
     expectRejectedEverywhere({
       forged: tampered,
       teamKeys: alice.team.teamKeys(),
       peers: [bob, alice, charlie],
-      message: /hash does not match/,
+      message: /Invalid tag found while decrypting|hash does not match/,
     })
   })
 
@@ -116,11 +115,10 @@ describe('forged link integrity', () => {
     const [head] = tampered.head
     const body = { ...tampered.links[head].body } as any
     body.payload = { ...body.payload, roleName: 'attacker-chosen-role' }
-    tampered.encryptedLinks[head].encryptedBody = asymmetric.encryptBytes({
-      secret: body,
-      recipientPublicKey: alice.team.teamKeys().encryption.publicKey,
-      senderSecretKey: alice.device.keys.encryption.secretKey,
-    })
+    tampered.encryptedLinks[head].encryptedBody = symmetric.encryptBytes(
+      body,
+      alice.team.teamKeys().secretKey
+    )
 
     alice.team.merge(tampered)
     expect(alice.team.hasRole('managers')).toBe(true)
@@ -156,7 +154,6 @@ describe('forged link integrity', () => {
     const built = buildEncryptedLink({
       body: forgedBody,
       teamKeys: alice.team.teamKeys(),
-      senderKeys: alice.device.keys,
       signWith: alice.device.keys,
     })
     built.encryptedLink.signature = aliceSignature
@@ -171,50 +168,22 @@ describe('forged link integrity', () => {
     })
   })
 
-  it('rejects the Diffie–Hellman sender-key swap', () => {
-    const { alice, bob, eve } = setup('alice', 'bob', { user: 'eve', admin: false })
-    const teamKeys = alice.team.teamKeys()
+  it('rejects a link relabelled with keys it was not encrypted with', () => {
+    const { alice, bob } = setup('alice', 'bob')
 
-    // crypto_box derives the same shared secret from either direction of a keypair pair. So a
-    // team-key holder can encrypt with (team secret, Alice's public key) and publish
-    // `senderPublicKey: Alice`, and the recipient decrypts it with (team secret, Alice's public)
-    // in the nominally opposite roles. That is why `senderPublicKey` can never identify an author,
-    // and why the earlier attempt at this fix — comparing it to the registered key — didn't work.
-    const body = linkBody(
-      alice.team.graph,
-      { type: 'ADD_MEMBER_ROLE', payload: { userId: eve.userId, roleName: 'ADMIN' } } as TeamAction,
-      alice.signer.info
-    )
-    const encryptedBody = asymmetric.encryptBytes({
-      secret: body,
-      recipientPublicKey: alice.device.keys.encryption.publicKey,
-      senderSecretKey: teamKeys.encryption.secretKey,
-    })
-    const hash = hashEncryptedLink(encryptedBody)
-
-    const forged = withInjectedLink(alice.team.graph, {
-      hash,
-      body,
-      encryptedLink: {
-        encryptedBody,
-        signature: signatures.sign(hash, eve.device.keys.signature.secretKey, LINK_AUTHORSHIP),
-        senderPublicKey: alice.device.keys.encryption.publicKey,
-        recipientPublicKey: teamKeys.encryption.publicKey,
-      },
-    })
-
-    // The envelope passes every check that looks at the sender field; the signature is what stops it.
-    expect(forged.encryptedLinks[hash].senderPublicKey).toBe(
-      alice.team.members(alice.userId).devices![0].keys.encryption
-    )
+    // A link's key id isn't authenticated: it only says which keys to try. Pointing it somewhere else
+    // leaves a link nobody can open, not a different link.
+    const tampered = inFlight(alice, ADD_MANAGERS)
+    const [head] = tampered.head
+    tampered.encryptedLinks[head].keyId = keyId(bob.user.keys)
 
     expectRejectedEverywhere({
-      forged,
-      teamKeys,
-      peers: [alice, bob],
-      message: /signature does not verify/,
+      forged: tampered,
+      teamKeys: alice.team.teamKeys(),
+      peers: [bob, alice],
+      message: /don't have the correct keyset/,
     })
-    expect(alice.team.memberIsAdmin(eve.userId)).toBe(false)
+    expect(bob.team.hasRole('managers')).toBe(false)
   })
 
   it('ignores plaintext links supplied alongside the ciphertext', () => {
@@ -252,7 +221,6 @@ describe('forged link integrity', () => {
     const built = buildEncryptedLink({
       body,
       teamKeys: alice.team.teamKeys(),
-      senderKeys: alice.device.keys,
       signWith: alice.device.keys,
     })
     const honest = withInjectedLink(alice.team.graph, built)

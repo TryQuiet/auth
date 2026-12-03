@@ -1,4 +1,4 @@
-import { append, createKeyring, createKeyset } from '@localfirst/crdx'
+import { append, createKeyring, createKeyset, keyId } from '@localfirst/crdx'
 import * as lockbox from 'lockbox/index.js'
 import * as teams from 'team/index.js'
 import { serializeTeamGraph } from 'team/serialize.js'
@@ -6,6 +6,7 @@ import type { TeamAction } from 'team/types.js'
 import { KeyType } from 'util/index.js'
 import { setup, type UserStuff } from 'util/testing/index.js'
 import { describe, expect, it } from 'vitest'
+import { keysFor } from './forgeHelpers.js'
 
 /**
  * A Quiet "private channel" is an @localfirst/auth ROLE: its messages are symmetrically encrypted
@@ -69,7 +70,7 @@ const rotationRecipientsFor = (
       recipient.type === removed.user.keys.type &&
       recipient.name === removed.user.keys.name &&
       recipient.generation === removed.user.keys.generation &&
-      recipient.publicKey === removed.user.keys.encryption.publicKey
+      recipient.keyId === keyId(removed.user.keys)
   )
   const expected = current.filter(recipient => !removedRecipients.includes(recipient))
 
@@ -204,7 +205,8 @@ describe('honest lockbox private-channel takeover (#61)', () => {
 
     // 👨🏻‍🦲 Bob is a legitimate channel member and supplies the new generation to every current
     // recipient. The batch is otherwise a valid rotation, but holding the channel key does not give
-    // a non-admin authority to replace it.
+    // a non-admin authority to replace it. (One recipient is the admin role, whose public key Bob
+    // can't know; we give him Alice's view of the keys so the batch is complete.)
     const evilKeys = createKeyset({ type: KeyType.ROLE, name: CHANNEL }, 'bob-controls-this-key')
     evilKeys.generation = 1
     const currentRecipients = bob.team.state.lockboxes
@@ -215,7 +217,7 @@ describe('honest lockbox private-channel takeover (#61)', () => {
       .map(({ recipient }) => recipient)
     const attack = rideLockboxesOnHonestLink(
       bob,
-      currentRecipients.map(recipient => lockbox.create(evilKeys, recipient))
+      currentRecipients.map(recipient => lockbox.create(evilKeys, keysFor(alice.team, recipient)))
     )
 
     expect(() => alice.team.merge(attack)).not.toThrow()
@@ -247,7 +249,7 @@ describe('honest lockbox private-channel takeover (#61)', () => {
       .map(({ recipient }) => recipient)
     const attack = rideLockboxesOnHonestLink(
       bob,
-      currentRecipients.map(recipient => lockbox.create(evilKeys, recipient))
+      currentRecipients.map(recipient => lockbox.create(evilKeys, keysFor(bob.team, recipient)))
     )
 
     expect(() => alice.team.merge(attack)).not.toThrow()
@@ -269,7 +271,9 @@ describe('honest lockbox private-channel takeover (#61)', () => {
       )
       skippedKeys.generation = 2
 
-      const lockboxes = expected.map(recipient => lockbox.create(skippedKeys, recipient))
+      const lockboxes = expected.map(recipient =>
+        lockbox.create(skippedKeys, keysFor(alice.team, recipient))
+      )
       expect(lockboxes).toHaveLength(expected.length)
 
       // These signed removal carriers were able to rotate keys in protocol 3. Protocol 4 keeps
@@ -290,7 +294,9 @@ describe('honest lockbox private-channel takeover (#61)', () => {
 
       // The missing final delivery is the exclusion attack from #61: the advertised generation
       // must not become current merely because some of its legitimate holders received it.
-      const lockboxes = expected.slice(0, -1).map(recipient => lockbox.create(nextKeys, recipient))
+      const lockboxes = expected
+        .slice(0, -1)
+        .map(recipient => lockbox.create(nextKeys, keysFor(alice.team, recipient)))
       expect(lockboxes).toHaveLength(expected.length - 1)
 
       expect(() => mergeDeclaredRotation(alice, bob, scope, lockboxes)).not.toThrow()
@@ -309,7 +315,9 @@ describe('honest lockbox private-channel takeover (#61)', () => {
 
       // This is the revocation-defeat case from #61: the generation reaches every post-action
       // holder, but it also reaches Bob after the declared removal says he is no longer authorized.
-      const lockboxes = [...expected, removed].map(recipient => lockbox.create(nextKeys, recipient))
+      const lockboxes = [...expected, removed].map(recipient =>
+        lockbox.create(nextKeys, keysFor(alice.team, recipient))
+      )
       expect(lockboxes).toHaveLength(expected.length + 1)
 
       expect(() => mergeDeclaredRotation(alice, bob, scope, lockboxes)).not.toThrow()

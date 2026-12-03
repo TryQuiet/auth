@@ -4,7 +4,7 @@
 
 import { BaseChainService } from "../baseService.js"
 import {
-  Base58,
+  Base64,
   DeviceWithSecrets,
   InvitationClaim,
   InvitationState,
@@ -22,14 +22,14 @@ export const DEFAULT_INVITATION_VALID_FOR_MS = 604_800_000 // 1 week
 type InvitationProofParameters = {
   seed: string
   claim: InvitationClaim
-  identityNonce: Base58
-  inviteeNonce: Base58
+  identityNonce: Base64
+  inviteeNonce: Base64
 }
 
 type MemberAdmission = {
   proofOfInvitation: ProofOfInvitation
   claim: MemberInvitationClaim
-  possessionProof: Base58
+  possessionProof: Base64
 }
 
 class InviteService extends BaseChainService {
@@ -46,12 +46,12 @@ class InviteService extends BaseChainService {
     return invitation
   }
 
-  public revoke(id: Base58) {
+  public revoke(id: Base64) {
     this.sigChain.team.revokeInvitation(id)
     // this.activeSigChain.persist()
   }
 
-  public getById(id: Base58): InvitationState {
+  public getById(id: Base64): InvitationState {
     return this.sigChain.team.getInvitation(id)
   }
 
@@ -73,8 +73,8 @@ class InviteService extends BaseChainService {
     seed: string
     user: UserWithSecrets
     device: DeviceWithSecrets
-    identityNonce: Base58
-    inviteeNonce: Base58
+    identityNonce: Base64
+    inviteeNonce: Base64
   }): MemberAdmission {
     const claim: MemberInvitationClaim = {
       invitationKind: "member",
@@ -100,7 +100,7 @@ class InviteService extends BaseChainService {
   public validateProof(
     proof: ProofOfInvitation,
     claim: InvitationClaim,
-    possessionProof: Base58
+    possessionProof: Base64
   ): boolean {
     const validationResult = this.sigChain.team.validateInvitation(proof, claim, possessionProof)
     if (!validationResult.isValid) {
@@ -114,7 +114,7 @@ class InviteService extends BaseChainService {
   public acceptProof(
     proof: ProofOfInvitation,
     claim: MemberInvitationClaim,
-    possessionProof: Base58
+    possessionProof: Base64
   ) {
     this.sigChain.team.admitMember(proof, claim, possessionProof)
     // this.activeSigChain.persist()
@@ -123,7 +123,7 @@ class InviteService extends BaseChainService {
   public admitMemberFromInvite(
     proof: ProofOfInvitation,
     claim: MemberInvitationClaim,
-    possessionProof: Base58
+    possessionProof: Base64
   ): string {
     this.acceptProof(proof, claim, possessionProof)
     this.sigChain.roles.addMember(claim.memberKeys.name, RoleName.MEMBER)

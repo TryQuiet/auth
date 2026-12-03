@@ -1,7 +1,7 @@
 // ignore file coverage
 
 import type {
-  Base58,
+  Base64,
   Keyring,
   KeyScope,
   SyncState,
@@ -143,7 +143,7 @@ export type InviteeIdentityClaim = {
   claim: InvitationClaim
 
   /** Signature by the new device's own signing key over the claim; only the invitee can make it. */
-  possessionProof: Base58
+  possessionProof: Base64
 }
 
 export type IdentityClaim = MemberIdentityClaim | ServerIdentityClaim | InviteeIdentityClaim
@@ -160,14 +160,14 @@ export type InviteeMemberContext = {
   user: UserWithSecrets
   device: DeviceWithSecrets
   invitationSeed: string
-  expectedTeamId: Base58
+  expectedTeamId: Base64
 }
 
 export type InviteeDeviceContext = {
   userName: string
   device: FirstUseDeviceWithSecrets
   invitationSeed: string
-  expectedTeamId: Base58
+  expectedTeamId: Base64
 }
 
 export type InviteeContext = InviteeMemberContext | InviteeDeviceContext
@@ -180,7 +180,7 @@ export type ServerContext = {
 export type Context = MemberContext | InviteeContext | ServerContext
 
 export type Challenge = KeyScope & {
-  nonce: Base58
+  nonce: Base64
   timestamp: UnixTimestamp
 }
 
@@ -215,13 +215,13 @@ export type ConnectionContext = {
   invitationSeed?: string
 
   /** Independently supplied immutable root of the team an invitation is expected to join. */
-  expectedTeamId?: Base58
+  expectedTeamId?: Base64
 
   /** Challenge we sent with `REQUEST_IDENTITY`; an invitee's proof to us must be bound to it. */
-  identityNonce: Base58
+  identityNonce: Base64
 
   /** Nonce we bind our own invitation proof to. */
-  inviteeNonce: Base58
+  inviteeNonce: Base64
 
   ourIdentityClaim?: IdentityClaim
   theirIdentityClaim?: IdentityClaim

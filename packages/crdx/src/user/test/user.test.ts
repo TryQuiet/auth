@@ -1,4 +1,4 @@
-import { asymmetric, signatures, symmetric } from '@localfirst/crypto'
+import { kem, signatures, symmetric } from '@localfirst/crypto'
 import { describe, expect, it } from 'vitest'
 import 'util/testing/expect/toLookLikeKeyset'
 import { createUser, redactUser } from 'user/index.js'
@@ -23,24 +23,18 @@ describe('user', () => {
       expect(signatures.verify(signedMessage)).toBe(true)
     })
 
-    it('provides a working keyset for asymmetric encryption', () => {
+    it('provides a working keyset for X-Wing encryption', () => {
       const charlie = createUser('charlie')
       const charlieKeys = charlie.keys.encryption
-      const bobKeys = asymmetric.keyPair()
 
-      // Charlie encrypts a message for Bob
-      const cipher = asymmetric.encryptBytes({
+      // Anyone encrypts a message for Charlie
+      const cipher = kem.encryptBytes({
         secret: message,
-        recipientPublicKey: bobKeys.publicKey,
-        senderSecretKey: charlieKeys.secretKey,
+        recipientPublicKey: charlieKeys.publicKey,
       })
 
-      // Bob decrypts the message
-      const decrypted = asymmetric.decryptBytes({
-        cipher,
-        senderPublicKey: charlieKeys.publicKey,
-        recipientSecretKey: bobKeys.secretKey,
-      })
+      // Charlie decrypts the message
+      const decrypted = kem.decryptBytes({ cipher, recipientSecretKey: charlieKeys.secretKey })
       expect(decrypted).toEqual(message)
     })
 

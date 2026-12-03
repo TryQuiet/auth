@@ -1,5 +1,5 @@
 import { hash } from './hash.js'
-import { type Base58 } from './types.js'
+import { type Base64 } from './types.js'
 
 /**
  * Hash purpose seed for signer identity fingerprints. Domain-separated from all other
@@ -16,5 +16,5 @@ export const SIGNER_FINGERPRINT = 'SIGNER_FINGERPRINT'
  * Signature keys used as signer identities are permanent: devices can never rotate their
  * keys, and servers can only rotate their encryption keys, never their identity keys.
  */
-export const fingerprint = (publicSigningKey: Base58): Base58 =>
+export const fingerprint = (publicSigningKey: Base64): Base64 =>
   hash(SIGNER_FINGERPRINT, publicSigningKey)

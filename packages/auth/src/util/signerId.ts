@@ -1,5 +1,5 @@
 import { redactKeys, type Keyset, type KeysetWithSecrets } from '@localfirst/crdx'
-import { fingerprint, type Base58 } from '@localfirst/crypto'
+import { fingerprint, type Base64 } from '@localfirst/crypto'
 
 /**
  * The self-certifying id of a signing identity: the fingerprint of its public signature key.
@@ -9,5 +9,5 @@ import { fingerprint, type Base58 } from '@localfirst/crypto'
  * rather than an arbitrary label. Ids are only self-certifying for keysets that never rotate:
  * device keys are immutable, and a server's `identityKeys` are immutable (only its `keys` rotate).
  */
-export const signerIdFromKeys = (keys: Keyset | KeysetWithSecrets): Base58 =>
+export const signerIdFromKeys = (keys: Keyset | KeysetWithSecrets): Base64 =>
   fingerprint(redactKeys(keys).signature)

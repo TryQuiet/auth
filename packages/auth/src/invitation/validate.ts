@@ -1,6 +1,6 @@
 import { verifyGraphProof } from './verifiedGraphProof.js'
 import { type TeamLink } from '../team/types.js'
-import { INVITATION_PROOF, type Base58 } from '@localfirst/crypto'
+import { INVITATION_PROOF, type Base64 } from '@localfirst/crypto'
 import { deviceIdentityIsValid } from 'device/index.js'
 import {
   type Invitation,
@@ -41,7 +41,7 @@ export const validate = (
   proof: ProofOfInvitation,
   invitation: Invitation,
   claim: InvitationClaim,
-  expectedIdentityNonce?: Base58,
+  expectedIdentityNonce?: Base64,
   owner?: TeamLink
 ): ValidationResult => {
   if (!hasExactKeys(proof, ['id', 'identityNonce', 'inviteeNonce', 'signature'])) {

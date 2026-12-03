@@ -8,12 +8,12 @@ import {
   INVALID_TAG_DECRYPT_ERROR_MSG,
   StreamDecryptError,
   StreamEncryptError,
-  type Base58,
+  type Base64,
   type Cipher,
   type Password,
   type Payload,
 } from './types.js'
-import { base58, keyToBytes } from './util/index.js'
+import { base64, keyToBytes } from './util/index.js'
 
 /**
  * Symmetrically encrypts a byte array and calculate a hash of the nonce and authentication
@@ -149,7 +149,11 @@ const decryptBytesStream = (
     for await (const chunk of encryptedStream) {
       try {
         if (finalized) throw new StreamDecryptError('Data after encrypted stream final tag')
-        const decryptedChunk = sodium.crypto_secretstream_xchacha20poly1305_pull(state, chunk)
+        const decryptedChunk = sodium.crypto_secretstream_xchacha20poly1305_pull(state, chunk, null)
+        // libsodium returns false when a chunk fails authentication
+        if (decryptedChunk === false) {
+          throw new StreamDecryptError(INVALID_STREAM_DECRYPT_ERROR_MSG)
+        }
 
         switch (decryptedChunk.tag) {
           // all valid encrypted chunks on the stream should end with this tag
@@ -164,10 +168,6 @@ const decryptBytesStream = (
             }
             finalized = true
             break
-          }
-          // if we are missing a tag that means something is wrong with the incoming stream
-          case undefined: {
-            throw new StreamDecryptError(INVALID_STREAM_DECRYPT_ERROR_MSG)
           }
           // any other tag means we've hit an issue
           default: {
@@ -194,16 +194,16 @@ const decryptBytesStream = (
 
 /**
  * Symmetrically encrypts a string or object. Returns the encrypted data, encoded in msgpack format
- * as a base58 string.
+ * as a base64url string.
  */
 const encrypt = (
   /** The plaintext or object to encrypt */
   payload: Payload,
   /** The password used to encrypt */
   password: Password
-): Base58 => {
+): Base64 => {
   const cipherBytes = encryptBytes(payload, password)
-  const cipher = base58.encode(cipherBytes)
+  const cipher = base64.encode(cipherBytes)
   return cipher
 }
 
@@ -211,8 +211,8 @@ const encrypt = (
  * Symmetrically decrypts a message encrypted by `symmetric.encrypt`.
  */
 const decrypt = (
-  /** The encrypted data in msgpack format, base58-encoded */
-  cipher: Base58,
+  /** The encrypted data in msgpack format, base64url-encoded */
+  cipher: Base64,
   /** The password used to encrypt */
   password: Password
 ): Payload => {

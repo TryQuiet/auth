@@ -1,4 +1,4 @@
-import { signatures, INVITATION_PROOF, type Base58 } from '@localfirst/crypto'
+import { signatures, INVITATION_PROOF, type Base64 } from '@localfirst/crypto'
 import { deriveId } from 'invitation/deriveId.js'
 import type { InvitationClaim, ProofOfInvitation } from 'invitation/types.js'
 import { generateStarterKeys } from './generateStarterKeys.js'
@@ -20,8 +20,8 @@ export const generateProof = ({
 }: {
   seed: string
   claim: InvitationClaim
-  identityNonce: Base58
-  inviteeNonce: Base58
+  identityNonce: Base64
+  inviteeNonce: Base64
 }): ProofOfInvitation => {
   seed = normalize(seed)
 

@@ -1,5 +1,5 @@
 import { pack, unpack } from 'msgpackr'
-import { asymmetric } from '@localfirst/crypto'
+import { symmetric } from '@localfirst/crypto'
 import { hashEncryptedLink } from './hashLink.js'
 import {
   type Action,
@@ -21,36 +21,26 @@ export const decryptLink = <A extends Action, C>(
   encryptedLink: EncryptedLink,
   keys: Keyring | KeysetWithSecrets | KeysetWithSecrets[]
 ): Link<A, C> => {
-  const { senderPublicKey, recipientPublicKey, encryptedBody, signature } = encryptedLink
+  const { keyId, encryptedBody, signature } = encryptedLink
 
   const keyring = createKeyring(keys)
-  const keyset = keyring[recipientPublicKey]
+  const keyset = keyring[keyId]
   assert(keyset, `Can't decrypt link: don't have the correct keyset`)
 
   const cipher = toUint8Array(encryptedBody)
 
   const hash = hashEncryptedLink(cipher)
-  const { secretKey } = keyset.encryption
+  const { secretKey } = keyset
   const fact = decryptedBodies.get(encryptedLink) ?? recentCipherFacts.get(hash)?.deref()
-  if (
-    fact?.hash === hash &&
-    fact.senderPublicKey === senderPublicKey &&
-    fact.recipientPublicKey === recipientPublicKey &&
-    fact.secretKey === secretKey
-  ) {
+  if (fact?.hash === hash && fact.keyId === keyId && fact.secretKey === secretKey) {
     rememberDecryption(encryptedLink, fact)
     // Never return cached plaintext by alias. Even nested byte arrays must belong to this caller.
     return { hash, signature, body: unpack(Uint8Array.from(fact.body)) as LinkBody<A, C> }
   }
-  const body = asymmetric.decryptBytes({
-    cipher,
-    recipientSecretKey: secretKey,
-    senderPublicKey,
-  }) as LinkBody<A, C>
+  const body = symmetric.decryptBytes(cipher, secretKey) as LinkBody<A, C>
   rememberDecryption(encryptedLink, {
     hash,
-    senderPublicKey,
-    recipientPublicKey,
+    keyId,
     secretKey,
     body: Uint8Array.from(pack(body)),
   })
@@ -135,8 +125,7 @@ const isBuffer = (buf: globalThis.Buffer | Uint8Array): buf is globalThis.Buffer
 
 type DecryptionFact = {
   hash: Hash
-  senderPublicKey: string
-  recipientPublicKey: string
+  keyId: string
   secretKey: string
   body: Uint8Array
 }

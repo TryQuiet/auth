@@ -1,6 +1,6 @@
 export type Utf8 = string & { _utf8: false }
-export type Base58 = string & { _base58: false }
-export type Hash = Base58 & { _hash: false }
+export type Base64 = string & { _base64: false }
+export type Hash = Base64 & { _hash: false }
 
 export type Payload = any // msgpacker can serialize anything
 
@@ -9,18 +9,18 @@ export type ByteKeypair = {
   secretKey: Uint8Array
 }
 
-export type Base58Keypair = {
-  publicKey: Base58
-  secretKey: Base58
+export type Base64Keypair = {
+  publicKey: Base64
+  secretKey: Base64
 }
 
 export type SignedMessage = {
   /** The plaintext message to be verified */
   payload: Payload
-  /** The signature for the message, encoded as a base58 string */
-  signature: Base58
-  /** The signer's public key, encoded as a base58 string */
-  publicKey: Base58
+  /** The signature for the message, encoded as a base64url string */
+  signature: Base64
+  /** The signer's public key, encoded as a base64url string */
+  publicKey: Base64
   /**
    * The domain-separation tag the signature was produced under (see `domains.ts`). Verification
    * fails unless this matches the context passed to `signatures.sign`. Not part of the wire format:

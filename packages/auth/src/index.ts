@@ -46,7 +46,7 @@ export {
   createUser,
   redactKeys,
   redactUser,
-  type Base58,
+  type Base64,
   type Hash,
   type Keyring,
   type Keyset,
@@ -57,4 +57,4 @@ export {
   type UserWithSecrets,
 } from '@localfirst/crdx'
 
-export { asymmetric, signatures, symmetric } from '@localfirst/crypto'
+export { asymmetric, kem, signatures, symmetric } from '@localfirst/crypto'
