@@ -35,10 +35,10 @@ const remember = (owner: Record<string, unknown>, fact: ProofFact) => {
   const { identity } = fact
   const owned = facts.get(owner) ?? new Map<string, ProofFact>()
   owned.set(identity, fact)
-  if (owned.size > 8) owned.delete(owned.keys().next().value)
+  if (owned.size > 8) owned.delete(owned.keys().next().value!)
   facts.set(owner, owned)
   if (typeof WeakRef !== 'function') return
   recentFacts.delete(identity)
   recentFacts.set(identity, new WeakRef(fact))
-  if (recentFacts.size > 4096) recentFacts.delete(recentFacts.keys().next().value)
+  if (recentFacts.size > 4096) recentFacts.delete(recentFacts.keys().next().value!)
 }

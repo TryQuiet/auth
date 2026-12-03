@@ -136,5 +136,5 @@ const rememberDecryption = (owner: EncryptedLink, fact: DecryptionFact) => {
   if (typeof WeakRef !== 'function') return
   recentCipherFacts.delete(fact.hash)
   recentCipherFacts.set(fact.hash, new WeakRef(fact))
-  if (recentCipherFacts.size > 4096) recentCipherFacts.delete(recentCipherFacts.keys().next().value)
+  if (recentCipherFacts.size > 4096) recentCipherFacts.delete(recentCipherFacts.keys().next().value!)
 }

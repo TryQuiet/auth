@@ -68,5 +68,5 @@ const remember = (owner: { hash: Hash }, fact: SignatureFact) => {
   if (typeof WeakRef !== 'function') return
   recentFacts.delete(fact.hash)
   recentFacts.set(fact.hash, new WeakRef(fact))
-  if (recentFacts.size > MAX_RECENT_LINKS) recentFacts.delete(recentFacts.keys().next().value)
+  if (recentFacts.size > MAX_RECENT_LINKS) recentFacts.delete(recentFacts.keys().next().value!)
 }
