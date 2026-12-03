@@ -15,15 +15,15 @@ export type Invitation = {
   /** The public signing key derived from the secret invitation key */
   publicKey: Base58
 
-  /** The public encryption key derived from the same secret invitation seed. Acceptance payloads
-   * are encrypted to this key, so only an invitee holding the seed can read the team graph and
+  /** The X-Wing public key derived from the same secret invitation seed. Acceptance payloads are
+   * encrypted to this key, so only an invitee holding the seed can read the team graph and
    * keyring. */
   encryptionPublicKey: Base58
 
-  /** Public key for invitation-bound role grants. This is domain-separated from the key used for
-   * the acceptance handshake, so a relay can carry both ciphertexts without gaining either
-   * decryption key. Older invitations may not contain this field. */
-  roleGrantPublicKey?: Base58
+  /** `keyId` of the keys for invitation-bound role grants. These are domain-separated from the
+   * keys used for the acceptance handshake, so a relay can carry both ciphertexts without gaining
+   * either decryption key. Invitations without role grants don't contain this field. */
+  roleGrantKeyId?: Base58
 
   /** Self-assignable roles whose existing keys are delivered by this member invitation. The
    * corresponding ciphertexts live on the admin-authored INVITE_MEMBER action. */

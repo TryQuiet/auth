@@ -5,11 +5,15 @@ import type { InvitationKind } from 'invitation/index.js'
 import type { ErrorMessage, LocalErrorMessage } from './errors.js'
 
 /**
- * Protocol 4 disables removals and key rotation, in addition to protocol 3's complete-keyset
- * lockbox commitments. Negotiate before identity or graph exchange: a protocol 3 replica would
- * apply actions that protocol 4 deliberately leaves inert.
+ * Protocol 5 replaces X25519 with X-Wing (ML-KEM-768 + X25519) in every keyset, names keys by key
+ * id, encrypts graph links with the team's symmetric key, and signs invitation acceptances. A
+ * protocol 4 replica can't read any of it. Protocol 4 disabled removals and key rotation, in
+ * addition to protocol 3's complete-keyset lockbox commitments.
+ *
+ * Negotiate before identity or graph exchange: an older replica would apply actions that this
+ * protocol deliberately leaves inert, or fail on keys it can't use.
  */
-export const CONNECTION_PROTOCOL_VERSION = 4 as const
+export const CONNECTION_PROTOCOL_VERSION = 5 as const
 
 export type ReadyMessage = {
   type: 'REQUEST_IDENTITY'
@@ -126,8 +130,10 @@ export type InvitationAcceptanceEnvelope = {
 export type AcceptInvitationPayload = {
   version: typeof CONNECTION_PROTOCOL_VERSION
   senderDeviceId: string
-  senderPublicKey: Base58
+  /** The acceptance envelope, encrypted with `kem` to the invitation's encryption key */
   encryptedAcceptance: Uint8Array
+  /** The sending device's (or server's) signature over the version, its id and `encryptedAcceptance` */
+  signature: Base58
 }
 // Synchronization
 

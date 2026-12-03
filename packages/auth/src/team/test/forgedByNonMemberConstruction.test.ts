@@ -3,9 +3,10 @@ import {
   createKeyring,
   createKeyset,
   decryptLink,
+  keyId,
   verifyLinkSignature,
-  type KeysetWithSecrets,
 } from '@localfirst/crdx'
+import { DecryptError } from '@localfirst/crypto'
 import { ADMIN } from 'role/index.js'
 import type { TeamAction, TeamGraph } from 'team/types.js'
 import { KeyType } from 'util/index.js'
@@ -16,29 +17,64 @@ import { expectRejectedEverywhere, forgedSigner } from './forgeHelpers.js'
 /**
  * Where the security boundary actually is.
  *
- * The other tests forge as a current member, holding the team keyring. This one sharpens the threat
- * model on one point: *constructing* a forged link needs no team secret at all. The team's public
- * encryption key is stored in plaintext on every `EncryptedLink` as `recipientPublicKey`, and
- * `asymmetric.encryptBytes` encrypts *to* that public key with an attacker-generated sender secret.
- * So anyone who has merely seen the serialized graph — an ex-member, an invitee who was handed it,
- * a relay — can produce a well-formed link that a member's replica decrypts cleanly.
+ * Links are encrypted with the team's symmetric key, and all a link says in plaintext about its
+ * encryption is a `keyId` (a hash of the team's public key). So *constructing* a link that a member
+ * will even decrypt takes the team's secret key: an outsider who has only seen the serialized graph
+ * — an invitee who was handed it before joining, a relay — can't build one.
  *
- * That refines the README's "a non-member is cryptographically excluded" line. A non-member is
- * excluded from *reading* the graph and from *landing* a link (delivery needs an authenticated sync
- * connection or a trusting relay), but not from *building* one. Construction was never the
- * boundary; acceptance is, and acceptance is now a signature check against a registered key.
+ * (Until links moved off `crypto_box`, they could. The team's public key was on every link as
+ * `recipientPublicKey`, and anyone could encrypt to it with a sender key of their own.)
+ *
+ * Holding the team keys doesn't let anyone land a link, though: every current and former member
+ * holds them. Acceptance is a signature check against a registered key, which the other tests here
+ * cover for insiders.
  */
 describe('forged authorship — the non-member construction bar', () => {
-  it('can be constructed with only the team’s public key, and still cannot be accepted', () => {
+  it('a non-member cannot build a link the team will decrypt', () => {
+    const { alice, bob, eve } = setup('alice', 'bob', { user: 'eve', admin: false })
+    const teamKeys = alice.team.teamKeys()
+
+    // All the graph says about the team's keys is their key id. There is no key on it to encrypt to.
+    const [anyHash] = alice.team.graph.head
+    const published = alice.team.graph.encryptedLinks[anyHash]
+    expect(Object.keys(published).sort()).toEqual(['encryptedBody', 'keyId', 'signature'])
+    expect(published.keyId).toBe(keyId(teamKeys))
+
+    // The outsider's keys have never been near this team.
+    const attackerKeys = createKeyset({ type: KeyType.DEVICE, name: 'outsider' }, 'outsider-seed')
+    const outsiderGraphKeys = createKeyset({ type: KeyType.TEAM, name: KeyType.TEAM }, 'outsider')
+
+    const forged = append({
+      graph: alice.team.graph,
+      action: {
+        type: 'ADD_MEMBER_ROLE',
+        payload: { userId: eve.userId, roleName: ADMIN },
+      } as TeamAction,
+      signer: forgedSigner(alice.deviceId, attackerKeys),
+      keys: outsiderGraphKeys,
+    }) as TeamGraph
+    const [forgedHash] = forged.head
+    const forgedLink = forged.encryptedLinks[forgedHash]
+
+    // Labelled with the outsider's own key id, no member has keys for it.
+    expect(() => decryptLink(forgedLink, createKeyring(teamKeys))).toThrow(
+      "don't have the correct keyset"
+    )
+    expectRejectedEverywhere({ forged, teamKeys, peers: [alice, bob], message: /correct keyset/ })
+
+    // Relabelled with the team's key id, it fails to decrypt.
+    forgedLink.keyId = keyId(teamKeys)
+    expect(() => decryptLink(forgedLink, createKeyring(teamKeys))).toThrow(DecryptError)
+    expectRejectedEverywhere({ forged, teamKeys, peers: [alice, bob], message: /Invalid tag/ })
+
+    expect(alice.team.memberIsAdmin(eve.userId)).toBe(false)
+  })
+
+  it('cannot be accepted when signed by someone else, even by a holder of the team keys', () => {
     const { alice, bob, eve } = setup('alice', 'bob', { user: 'eve', admin: false })
 
-    // The team's public encryption key is plaintext on every link. No secret is needed to read it.
-    const [anyHash] = alice.team.graph.head
-    const { recipientPublicKey } = alice.team.graph.encryptedLinks[anyHash]
-
-    // The attacker's keypair is freshly minted and has never been near this team.
+    // Anyone who has ever been on the team holds the team keys, so this link decrypts cleanly.
     const attackerKeys = createKeyset({ type: KeyType.DEVICE, name: 'outsider' }, 'outsider-seed')
-
     const forged = append({
       graph: alice.team.graph,
       action: {
@@ -49,21 +85,15 @@ describe('forged authorship — the non-member construction bar', () => {
       // Claim 👩🏾 Alice's device — its id is knowable to anyone who has ever held the decrypted
       // graph — and sign with keys that are nobody's.
       signer: forgedSigner(alice.deviceId, attackerKeys),
-
-      // Only the *public* half is supplied as the team keyset, which is what proves no team secret
-      // is required to build a link a member will decrypt.
-      keys: { encryption: { publicKey: recipientPublicKey } } as unknown as KeysetWithSecrets,
+      keys: alice.team.teamKeys(),
     }) as TeamGraph
 
     const [forgedHash] = forged.head
-    const forgedLink = forged.encryptedLinks[forgedHash]
-
-    // A member who receives this decrypts it without complaint, and reads Alice's device id off it.
-    const recovered = decryptLink(forgedLink, createKeyring(alice.team.teamKeys()))
+    const recovered = decryptLink(forged.encryptedLinks[forgedHash], alice.team.teamKeys())
     expect(recovered.body.signer.id).toBe(alice.deviceId)
 
-    // The signature is real — it just belongs to the wrong key. This is the whole difference
-    // between the two worlds: there is now something on the link that only Alice could have made.
+    // The signature is real — it just belongs to the wrong key. There is something on the link that
+    // only Alice could have made, and this isn't it.
     expect(
       verifyLinkSignature({
         hash: recovered.hash,
@@ -89,12 +119,10 @@ describe('forged authorship — the non-member construction bar', () => {
     expect(alice.team.memberIsAdmin(eve.userId)).toBe(false)
   })
 
-  it('cannot be accepted even when the attacker invents an identity of their own', () => {
+  it('cannot be accepted when the attacker invents an identity of their own', () => {
     const { alice, bob } = setup('alice', 'bob')
-    const [anyHash] = alice.team.graph.head
-    const { recipientPublicKey } = alice.team.graph.encryptedLinks[anyHash]
 
-    // Rather than impersonating anybody, the outsider signs as itself with a self-consistent id —
+    // Rather than impersonating anybody, the attacker signs as itself with a self-consistent id —
     // the fingerprint really is of the key it signs with. Being internally consistent is not the
     // same as being registered: a team's members are the ones its graph says they are.
     const attackerKeys = createKeyset({ type: KeyType.DEVICE, name: 'outsider' }, 'outsider-seed')
@@ -103,7 +131,7 @@ describe('forged authorship — the non-member construction bar', () => {
       graph: alice.team.graph,
       action: { type: 'ADD_ROLE', payload: { roleName: 'managers' } } as TeamAction,
       signer: forgedSigner('an-id-of-my-own-choosing', attackerKeys),
-      keys: { encryption: { publicKey: recipientPublicKey } } as unknown as KeysetWithSecrets,
+      keys: alice.team.teamKeys(),
     }) as TeamGraph
 
     expectRejectedEverywhere({
@@ -116,8 +144,6 @@ describe('forged authorship — the non-member construction bar', () => {
 
   it('CONTROL: the same link built the same way, but signed by a registered device, is accepted', () => {
     const { alice, bob } = setup('alice', 'bob')
-    const [anyHash] = alice.team.graph.head
-    const { recipientPublicKey } = alice.team.graph.encryptedLinks[anyHash]
 
     // Nothing about building a link outside the Team API is itself suspect — Alice's own device
     // does exactly this below and it lands. The signature is the only thing that ever mattered.
@@ -125,7 +151,7 @@ describe('forged authorship — the non-member construction bar', () => {
       graph: alice.team.graph,
       action: { type: 'ADD_ROLE', payload: { roleName: 'managers' } } as TeamAction,
       signer: alice.signer,
-      keys: { encryption: { publicKey: recipientPublicKey } } as unknown as KeysetWithSecrets,
+      keys: alice.team.teamKeys(),
     }) as TeamGraph
 
     bob.team.merge(honest)

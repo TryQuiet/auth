@@ -109,8 +109,10 @@ export class LocalFirstAuthSyncServer {
       }
 
       this.server = express()
-        // parse application/json
-        .use(bodyParser.json())
+        // Parse application/json. A team registration carries the whole serialized graph, and with
+        // X-Wing keys (1,216-byte public keys, 1,120-byte ciphertexts) even a new team's graph is
+        // well over body-parser's default 100 KB limit.
+        .use(bodyParser.json({ limit: '10mb' }))
 
         // enable CORS
         // TODO: allow providing custom CORS config

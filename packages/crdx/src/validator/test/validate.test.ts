@@ -1,5 +1,6 @@
 ﻿/* eslint-disable @typescript-eslint/ban-ts-comment */
-import { asymmetric, signatures, LINK_AUTHORSHIP } from '@localfirst/crypto'
+import { symmetric, signatures, LINK_AUTHORSHIP } from '@localfirst/crypto'
+import { keyId } from 'keyset/index.js'
 import { buildGraph } from 'util/testing/graph.js'
 import { TEST_GRAPH_KEYS as keys, setup } from 'util/testing/setup.js'
 import { describe, expect, test, vitest } from 'vitest'
@@ -19,11 +20,7 @@ const { alice, eve } = setup('alice', 'eve')
  * result hash to the value the graph already records for that link.
  */
 const reencryptAs = (body: unknown): EncryptedLink => {
-  const encryptedBody = asymmetric.encryptBytes({
-    secret: body,
-    recipientPublicKey: keys.encryption.publicKey,
-    senderSecretKey: eve.keys.encryption.secretKey,
-  })
+  const encryptedBody = symmetric.encryptBytes(body, keys.secretKey)
   return {
     encryptedBody,
     signature: signatures.sign(
@@ -31,8 +28,7 @@ const reencryptAs = (body: unknown): EncryptedLink => {
       eve.keys.signature.secretKey,
       LINK_AUTHORSHIP
     ),
-    recipientPublicKey: keys.encryption.publicKey,
-    senderPublicKey: eve.keys.encryption.publicKey,
+    keyId: keyId(keys),
   }
 }
 
@@ -119,11 +115,7 @@ describe('graphs', () => {
         const oldRootHash = graph.root
 
         // 🦹‍♀️ She reencrypts the link with her private key
-        const encryptedBody = asymmetric.encryptBytes({
-          secret: rootLink.body,
-          recipientPublicKey: keys.encryption.publicKey,
-          senderSecretKey: eve.keys.encryption.secretKey,
-        })
+        const encryptedBody = symmetric.encryptBytes(rootLink.body, keys.secretKey)
 
         // 🦹‍♀️ She removes the old root
         delete graph.links[oldRootHash] // eslint-disable-line @typescript-eslint/no-dynamic-delete
@@ -138,8 +130,7 @@ describe('graphs', () => {
         graph.encryptedLinks[newRootHash] = {
           encryptedBody,
           signature: signatures.sign(newRootHash, eve.keys.signature.secretKey, LINK_AUTHORSHIP),
-          senderPublicKey: eve.keys.encryption.publicKey,
-          recipientPublicKey: keys.encryption.publicKey,
+          keyId: keyId(keys),
         }
         graph.links[newRootHash] = rootLink
 

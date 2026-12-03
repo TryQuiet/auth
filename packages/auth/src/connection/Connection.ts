@@ -9,7 +9,7 @@ import {
   redactKeys,
 } from '@localfirst/crdx'
 import {
-  asymmetric,
+  kem,
   base58,
   randomKey,
   randomKeyBytes,
@@ -652,16 +652,14 @@ export class Connection extends EventEmitter<ConnectionEvents> {
 
         sendSeed: assign(({ context }) => {
           this.logger.debug('sending encrypted seed')
-          const { user, peer, seed = randomKeyBytes() } = context
+          const { peer, seed = randomKeyBytes() } = context
 
-          const recipientPublicKey = peer!.keys.encryption
-          const senderSecretKey = user!.keys.encryption.secretKey
-
-          this.logger.debug(`encrypting seed with key ${recipientPublicKey}`)
-          const encryptedSeed = asymmetric.encryptBytes({
+          // Only the peer can open this box, so only the peer can learn our seed and with it the
+          // session key we derive. A `kem` box doesn't say who made it, and doesn't need to: whoever
+          // made the box we receive, the session key also depends on our seed.
+          const encryptedSeed = kem.encryptBytes({
             secret: seed,
-            recipientPublicKey,
-            senderSecretKey,
+            recipientPublicKey: peer!.keys.encryption,
           })
 
           this.#queueMessage('SEED', { encryptedSeed })
@@ -672,19 +670,18 @@ export class Connection extends EventEmitter<ConnectionEvents> {
           assertEvent(event, 'SEED')
           this.logger.debug('deriving shared key')
           const { encryptedSeed } = event.payload
-          const { user, peer } = context
+          const { user } = context
           const seed = context.seed!
           const cipher = encryptedSeed
-          const senderPublicKey = peer!.keys.encryption
           const recipientSecretKey = user!.keys.encryption.secretKey
 
           // decrypt the seed they sent. Anything the peer sends that we can't open means we don't
           // share a secure channel with them, whatever the underlying cipher had to say about it.
           let theirSeed: unknown
           try {
-            theirSeed = asymmetric.decryptBytes({ cipher, senderPublicKey, recipientSecretKey })
+            theirSeed = kem.decryptBytes({ cipher, recipientSecretKey })
           } catch (error) {
-            this.logger.error(`failed to decrypt seed using public key ${senderPublicKey}`, error)
+            this.logger.error(`failed to decrypt seed`, error)
             return this.#fail(ENCRYPTION_FAILURE)
           }
 
@@ -1223,10 +1220,10 @@ export class Connection extends EventEmitter<ConnectionEvents> {
           onDone: { target: '#negotiating' },
         },
 
-        // Negotiate a session key (shared secret). Alice generates a random seed, asymmetrically
-        // encrypts it with her private key and Bob's public key, and sends it to Bob, who decrypts
-        // it with his private key and Alice's public key; and vice versa. Both parties then combine
-        // the two seeds to derive a shared key.
+        // Negotiate a session key (shared secret). Alice generates a random seed, encrypts it to
+        // Bob's X-Wing public key, and sends it to Bob, who decrypts it with his secret key; and vice
+        // versa. Both parties then combine the two seeds to derive a shared key. Each side's key
+        // includes its own seed, which only the authenticated peer can read.
         negotiating: {
           id: 'negotiating',
           entry: 'sendSeed',

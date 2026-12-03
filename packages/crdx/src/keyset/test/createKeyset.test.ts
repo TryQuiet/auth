@@ -1,4 +1,4 @@
-import { asymmetric, keyToBytes, signatures } from '@localfirst/crypto'
+import { asymmetric, kem, keyToBytes, signatures } from '@localfirst/crypto'
 import { describe, expect, it } from 'vitest'
 import { EPHEMERAL_SCOPE } from 'constants.js'
 import { createKeyset } from 'keyset/createKeyset.js'
@@ -16,9 +16,10 @@ describe('create', () => {
     expect(keyToBytes(signature.publicKey)).toHaveLength(32)
     expect(keyToBytes(signature.secretKey)).toHaveLength(64)
 
-    // encryption keys look right
-    expect(keyToBytes(encryption.publicKey)).toHaveLength(32)
+    // encryption keys are X-Wing keys
+    expect(keyToBytes(encryption.publicKey)).toHaveLength(1216)
     expect(keyToBytes(encryption.secretKey)).toHaveLength(32)
+    expect(kem.keyPairIsValid(encryption)).toBe(true)
   })
 
   it('returns keys with the expected metadata', () => {
@@ -42,25 +43,34 @@ describe('create', () => {
     expect(isLegit).toBe(true)
   })
 
-  it('produces working keys for asymmetric encryption', () => {
-    const alice = createKeyset({ type: USER, name: 'alice' }).encryption
+  it('produces working keys for X-Wing encryption', () => {
     const bob = createKeyset({ type: USER, name: 'bob' }).encryption
+    const eve = createKeyset({ type: USER, name: 'eve' }).encryption
 
     const message = 'The dolphin leaps at twilight'
 
-    // Alice encrypts a message for Bob
-    const encrypted = asymmetric.encryptBytes({
-      secret: message,
-      recipientPublicKey: bob.publicKey,
-      senderSecretKey: alice.secretKey,
-    })
+    // Anyone encrypts a message for Bob
+    const encrypted = kem.encryptBytes({ secret: message, recipientPublicKey: bob.publicKey })
 
-    // Bob decrypts it
-    const decrypted = asymmetric.decryptBytes({
-      cipher: encrypted,
-      senderPublicKey: alice.publicKey,
-      recipientSecretKey: bob.secretKey,
-    })
-    expect(decrypted).toEqual(message)
+    // Bob decrypts it; Eve can't
+    expect(kem.decryptBytes({ cipher: encrypted, recipientSecretKey: bob.secretKey })).toEqual(
+      message
+    )
+    expect(() =>
+      kem.decryptBytes({ cipher: encrypted, recipientSecretKey: eve.secretKey })
+    ).toThrow()
+  })
+
+  it('no longer produces X25519 keys', () => {
+    const { encryption } = createKeyset({ type: USER, name: 'alice' })
+    expect(asymmetric.keyPairIsValid(encryption)).toBe(false)
+  })
+
+  it('derives the same keys from the same seed', () => {
+    const a = createKeyset({ type: USER, name: 'alice' }, 'a seed')
+    const b = createKeyset({ type: USER, name: 'alice' }, 'a seed')
+    const c = createKeyset({ type: USER, name: 'alice' }, 'another seed')
+    expect(a).toEqual(b)
+    expect(c.encryption.publicKey).not.toEqual(a.encryption.publicKey)
   })
 })

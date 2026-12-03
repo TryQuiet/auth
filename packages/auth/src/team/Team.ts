@@ -18,6 +18,7 @@ import {
   getChildMap,
   getLatestGeneration,
   isKeyset,
+  keyId,
   redactKeys,
 } from '@localfirst/crdx'
 import { randomKey, signatures, symmetric, type Base58, TEAM_MESSAGE } from '@localfirst/crypto'
@@ -269,7 +270,7 @@ export class Team extends EventEmitter<TeamEvents> {
 
   /** Add a link to the graph, then recompute team state from the new graph */
   public dispatch(action: TeamAction, teamKeys: KeysetWithSecrets = this.teamKeys()) {
-    assert(!isDisabledAction(action), `Removal and key rotation are disabled: ${action.type}`)
+    this.assertEnabled(action.type)
     this.store.dispatch(action, teamKeys)
     this.state = this.store.getState()
     this.emit('updated', { head: this.graph.head })
@@ -326,6 +327,8 @@ export class Team extends EventEmitter<TeamEvents> {
 
   /** Member removal is disabled in protocol 4. */
   public remove = (userId: string) => {
+    this.assertEnabled('REMOVE_MEMBER')
+
     // Create new keys & lockboxes for any keys this person had access to
     const lockboxes = this.rotateKeys({ type: USER, name: userId }, { excludeMemberId: userId })
 
@@ -477,6 +480,7 @@ export class Team extends EventEmitter<TeamEvents> {
 
   /** Removing a member from a role is disabled in protocol 4. */
   public removeMemberRole = (userId: string, roleName: string) => {
+    this.assertEnabled('REMOVE_MEMBER_ROLE')
     if (roleName === ADMIN) {
       const adminCount = this.membersInRole(ADMIN).length
       assert(adminCount > 1, "Can't remove the last admin")
@@ -557,6 +561,7 @@ export class Team extends EventEmitter<TeamEvents> {
 
   /** Device removal is disabled in protocol 4. */
   public removeDevice = (deviceId: string) => {
+    this.assertEnabled('REMOVE_DEVICE')
     if (!this.hasDevice(deviceId)) throw new Error(`Device ${deviceId} not found`)
 
     // Create new keys & lockboxes for any keys this device had access to
@@ -690,7 +695,7 @@ export class Team extends EventEmitter<TeamEvents> {
 
     const roleGrantKeys = invitations.generateRoleGrantKeys(seed)
     assert(
-      invitation.roleGrantPublicKey === roleGrantKeys.encryption.publicKey,
+      invitation.roleGrantKeyId === keyId(roleGrantKeys),
       'Invitation role grant key does not match the invitation seed'
     )
 
@@ -803,7 +808,7 @@ export class Team extends EventEmitter<TeamEvents> {
     if (
       invitation.kind !== 'member' ||
       !invitation.roleNames?.includes(roleName) ||
-      invitation.roleGrantPublicKey === undefined
+      invitation.roleGrantKeyId === undefined
     ) {
       return false
     }
@@ -823,7 +828,7 @@ export class Team extends EventEmitter<TeamEvents> {
             recipient.type === invitations.INVITATION_ROLE_GRANT_KEY_TYPE &&
             recipient.name === invitation.id &&
             recipient.generation === 0 &&
-            recipient.publicKey === invitation.roleGrantPublicKey
+            recipient.keyId === invitation.roleGrantKeyId
         )
         .map(({ contents }) => contents.generation)
     )
@@ -992,6 +997,7 @@ export class Team extends EventEmitter<TeamEvents> {
 
   /** Server removal is disabled in protocol 4. */
   public removeServer = (serverId: string) => {
+    this.assertEnabled('REMOVE_SERVER')
     const lockboxes = this.rotateKeys(
       { type: SERVER, name: serverId },
       { excludeServerId: serverId }
@@ -1236,6 +1242,14 @@ export class Team extends EventEmitter<TeamEvents> {
     return roleKeys.map(keys => lockbox.create(keys, encryptionKeys))
   }
 
+  /**
+   * Refuses a disabled action. The removal producers call this before rotating keys, because
+   * rotating can fail for reasons (such as not holding the admin keys) that would hide this one.
+   */
+  private assertEnabled(type: TeamAction['type']) {
+    assert(!isDisabledAction({ type }), `Removal and key rotation are disabled: ${type}`)
+  }
+
   private checkForPendingKeyRotations() {
     // Invalid admission cleanup can request rotations even without a REMOVE_* action. Do not
     // let an update callback dispatch a disabled action after a successful graph mutation.
@@ -1310,10 +1324,17 @@ export class Team extends EventEmitter<TeamEvents> {
       newKeysets.find(newKeyset => scopesMatch(newKeyset, keys)) ?? keys
 
     const activeMembers = this.state.members.filter(member => member.userId !== excludeMemberId)
-    const currentAdminRecipient = select.lockboxesInScope(this.state, {
-      type: KeyType.ROLE,
-      name: ADMIN,
-    })[0]?.contents
+
+    // Each role's keys are also delivered to the admin role. Lockboxes name keys only by key id, so
+    // the admin role's public key is known only to those who hold it: only an admin can rotate.
+    const currentAdminRecipient = () => {
+      if (select.lockboxesInScope(this.state, { type: KeyType.ROLE, name: ADMIN }).length === 0) {
+        return undefined
+      }
+
+      assert(this.memberIsAdmin(this.userId), 'Only an admin can rotate role keys')
+      return this.adminKeys()
+    }
     const recipientsForSharedScope = (scope: KeyScope) => {
       if (scope.type === KeyType.TEAM) {
         return [
@@ -1339,7 +1360,7 @@ export class Team extends EventEmitter<TeamEvents> {
       const nextAdminKeys = newKeysets.find(
         newKeyset => newKeyset.type === KeyType.ROLE && newKeyset.name === ADMIN
       )
-      const adminRecipient = nextAdminKeys ?? currentAdminRecipient
+      const adminRecipient = nextAdminKeys ?? currentAdminRecipient()
       return [
         ...membersInRole.map(member => replaceRecipientKeys(member.keys)),
         ...(adminRecipient === undefined ? [] : [adminRecipient]),

@@ -34,7 +34,7 @@ A lockbox allows you to **encrypt content once for multiple readers**.
 
 For example, you can **encrypt a dataset once for an entire team using a single secret key `T`**, and
 **distribute one lockbox per team member containing the secret key**. In each lockbox, the secret key is encrypted
-asymmetrically using an ephemeral private key and the member's public key.
+to the member's X-Wing public key (`kem` in `@localfirst/crypto`).
 
 To encrypt content using lockboxes, you only need to know the recipients' public keys. You don't need a trusted
 side channel to communicate with the recipients, and you never have to transmit the secret in
@@ -47,24 +47,22 @@ For example:
 
 ```js
 const lockbox = {
-  // need this to open the lockbox
-  encryptionKey: {
-    type: 'EPHEMERAL',
-    publicKey: 'uwphz8qQaqNbfDx9JhvgOWt9hOgfNR3eZ0sgS1eFUP6QX25Q',
-  },
-
   // information to identify the key that can open this lockbox
   recipient: {
     type: 'USER',
     name: 'alice',
-    publicKey: 'x9nX0sBPlbUugyai9BR0A5vuZgMCekWodDpbtty9CrK7u8al',
+    generation: 0,
+    keyId: 'x9nX0sBPlbUugyai9BR0A5vuZgMCekWodDpbtty9CrK7', // hash of Alice's encryption public key
   },
 
   // information about the contents of the lockbox
   contents: {
     type: 'ROLE',
     name: 'admin',
-    publicKey: 'BmY3ZojiKMQavrPaGc3dp7N1E0nlw6ZtBvqAN4rOIXcWn9ej',
+    generation: 0,
+    keyId: 'BmY3ZojiKMQavrPaGc3dp7N1E0nlw6ZtBvqAN4rOIXcW',
+    version: 2,
+    commitment: '9HnVvKgKfJkosfAz2YttpcAFAffzdZdYhyGMtreuxaag', // commits to the whole keyset
   },
 
   // the encrypted keyset
@@ -72,9 +70,10 @@ const lockbox = {
 }
 ```
 
-The lockbox contents are encrypted using a single-use, randomly-generated key. The public half of this
-ephemeral key is posted publicly on the lockbox; the secret half is used to encrypt the lockbox
-contents, and is then discarded.
+The lockbox contents are encrypted with an X-Wing box: a fresh encapsulation to the recipient's public
+key gives a one-time key, and the payload is encrypted with it. A box doesn't name its sender. Keys
+are named by `keyId`, a hash of the encryption public key, because an X-Wing public key is 1,216
+bytes; so a lockbox can only be made by someone who has the recipient's public keys.
 
 We use lockboxes to:
 

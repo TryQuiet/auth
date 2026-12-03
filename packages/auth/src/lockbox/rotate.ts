@@ -15,31 +15,23 @@ import { assertScopesMatch } from 'util/index.js'
  * const newAdminLockboxForAlice = lockbox.rotate(adminLockboxForAlice, newAdminKeys)
  * ```
  */
-export const rotate = ({
-  oldLockbox,
-  newContents,
-  updatedRecipientKeys,
-}: rotateParameters): Lockbox => {
+export const rotate = ({ oldLockbox, newContents, recipientKeys }: rotateParameters): Lockbox => {
   // Make sure the new keys have the same scope as the old ones
   assertScopesMatch(newContents, oldLockbox.contents)
 
-  // If we're given a new public key for the recipient
-  if (updatedRecipientKeys) {
-    assertScopesMatch(oldLockbox.recipient, updatedRecipientKeys)
-  }
+  // The recipient keys must be for the same scope as the old lockbox's recipient
+  assertScopesMatch(oldLockbox.recipient, recipientKeys)
 
   // The new keys have the next generation index
   newContents.generation = oldLockbox.contents.generation + 1
 
-  // If we have updated keys for the recipient, use them; otherwise the recipient manifest is the same as before
-  const recipientManifest = updatedRecipientKeys ?? oldLockbox.recipient
-
   // Make a new lockbox for the same recipient, but containing the new keys
-  return create(newContents, recipientManifest)
+  return create(newContents, recipientKeys)
 }
 
 type rotateParameters = {
   oldLockbox: Lockbox
   newContents: KeysetWithSecrets
-  updatedRecipientKeys?: Keyset
+  /** The recipient's current keys. A lockbox only names its recipient, so it can't be re-encrypted from the lockbox alone. */
+  recipientKeys: Keyset | KeysetWithSecrets
 }

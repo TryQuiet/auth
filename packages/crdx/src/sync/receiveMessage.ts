@@ -151,8 +151,7 @@ const validateSyncMessage = (message: SyncMessage, limits: SyncLimits) => {
       if (
         typeof hash !== 'string' ||
         !isRecord(link) ||
-        typeof link.senderPublicKey !== 'string' ||
-        typeof link.recipientPublicKey !== 'string' ||
+        typeof link.keyId !== 'string' ||
         !(link.encryptedBody instanceof Uint8Array)
       ) {
         throw new ValidationError('Sync message contains an invalid encrypted link')

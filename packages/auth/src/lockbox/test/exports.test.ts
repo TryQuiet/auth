@@ -18,7 +18,6 @@ describe('lockbox public API exports', () => {
     const box: Lockbox = lockbox.create(adminKeys, bob.user.keys)
 
     // Verify the lockbox structure matches expected types
-    expect(box.encryptionKey).toBeDefined()
     expect(box.recipient).toBeDefined()
     expect(box.contents).toBeDefined()
     expect(box.encryptedPayload).toBeDefined()
@@ -31,8 +30,8 @@ describe('lockbox public API exports', () => {
       recipient: RecipientManifest
       contents: KeyManifest
     } = box
-    expect(recipient.publicKey).toBeDefined()
-    expect(contents.version).toBe(1)
+    expect(recipient.keyId).toBeDefined()
+    expect(contents.version).toBe(2)
     expect(contents.commitment).toBe(lockbox.keysetCommitment(adminKeys))
 
     // Open the lockbox using the public API
@@ -48,7 +47,11 @@ describe('lockbox public API exports', () => {
     const box = lockbox.create(originalKeys, bob.user.keys)
 
     // Rotate the lockbox with new keys
-    const rotatedBox: Lockbox = lockbox.rotate({ oldLockbox: box, newContents: newKeys })
+    const rotatedBox: Lockbox = lockbox.rotate({
+      oldLockbox: box,
+      newContents: newKeys,
+      recipientKeys: bob.user.keys,
+    })
 
     // The rotated lockbox should contain the new keys
     const retrievedKeys = lockbox.open(rotatedBox, bob.user.keys)

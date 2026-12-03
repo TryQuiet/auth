@@ -7,6 +7,7 @@ import type { TeamAction } from 'team/types.js'
 import { KeyType } from 'util/index.js'
 import { setup } from 'util/testing/index.js'
 import { describe, expect, it } from 'vitest'
+import { advertise, keysFor } from './forgeHelpers.js'
 
 /**
  * The invariant under test: a generation number identifies exactly one keyset. Key lookup is
@@ -78,7 +79,8 @@ describe('same-generation lockbox replacement', () => {
         keys: bob.team.teamKeys(),
       })
 
-    return { alice, legitimateKeys, evilKeys, recipient: currentRoleLockbox!.recipient, attackWith }
+    const recipient = keysFor(alice.team, currentRoleLockbox!.recipient)
+    return { alice, legitimateKeys, evilKeys, recipient, attackWith }
   }
 
   // Protocol 4 disables removal/rotation; retained as a historical revocation specification.
@@ -109,7 +111,7 @@ describe('same-generation lockbox replacement', () => {
     // complete-keyset commitment still differs, so it is dropped before `lockbox.open` (which also
     // recomputes and verifies the commitment as defense in depth).
     const disguised = lockbox.create(evilKeys, recipient)
-    disguised.contents.publicKey = legitimateKeys.encryption.publicKey
+    advertise(disguised.contents, legitimateKeys)
 
     const attack = attackWith(disguised)
     expect(() => alice.team.merge(attack)).not.toThrow()

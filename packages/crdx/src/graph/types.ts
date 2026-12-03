@@ -2,8 +2,8 @@
 import type { Base58, Hash, Optional, UnixTimestamp } from 'util/types.js'
 
 /**
- * A hash graph is an acyclic directed graph of links. Each link is **asymmetrically encrypted and
- * authenticated** by the author, and includes **hashes of all known heads** at the time of
+ * A hash graph is an acyclic directed graph of links. Each link is **encrypted with the graph's
+ * keys and signed** by the author, and includes **hashes of all known heads** at the time of
  * authoring.
  *
  * This means that the graph is **append-only**: Existing nodes can’t be modified, reordered, or
@@ -15,8 +15,8 @@ import type { Base58, Hash, Optional, UnixTimestamp } from 'util/types.js'
  * dependency structure of the graph, which is used to determine the order in which links should be
  * decrypted.
  *
- * The `EncryptedGraph` can live in public. Each link is asymmetrically encrypted using the author's
- * secret key and the team public key at time of authoring.
+ * The `EncryptedGraph` can live in public. Each link is encrypted with the symmetric key of the
+ * graph keyset (e.g. the team keys) at time of authoring.
  */
 export type EncryptedGraph = {
   /** Hash of the root link (the "founding" link added when the graph was created) */
@@ -91,18 +91,16 @@ export type LinkMap = Record<Hash, Hash[]>
 
 export type EncryptedLink = {
   /**
-   * The body of the link, encrypted asymmetrically with authentication (using libsodium's
-   * `crypto_box`) using the signer's SK and the team's PK.
+   * The body of the link, encrypted with `symmetric.encryptBytes` under the `secretKey` of the
+   * graph keyset named by `keyId`.
    */
   encryptedBody: Uint8Array
 
   /**
    * The signer's signature over this link's `hash`. This is what binds the link to the identity
-   * named in `body.signer`: `crypto_box` is a Diffie-Hellman construction keyed on (sender,
-   * recipient), and the recipient here is a keyset that every reader of the graph holds. So the box
-   * authenticates nothing about authorship — anyone with those keys can produce one naming any
-   * sender. The signature can't be forged that way, so it is the only usable proof of who wrote a
-   * link.
+   * named in `body.signer`: the encryption key is one that every reader of the graph holds, so
+   * anyone who can read a link can also produce one naming any signer. The signature can't be
+   * forged that way, so it is the only proof of who wrote a link.
    *
    * crdx verifies nothing about the signer beyond offering `verifyLinkSignature`; deciding which
    * public key a `SignerInfo` resolves to, and whether that signer was allowed to author this
@@ -111,18 +109,12 @@ export type EncryptedLink = {
   signature: Base58
 
   /**
-   * Public key of the `crypto_box` sender (the signer's encryption key at the time of authoring).
-   * This is the Diffie-Hellman counterparty needed to decrypt, and nothing more — it does not
-   * identify the author, because whoever holds the recipient keys can pick any value here.
+   * The keys used to decrypt a graph can be rotated at any time. We include the `keyId` of the
+   * keyset the link was encrypted with (e.g. the team keys at time of authoring) so that we know
+   * which generation of keys to use when decrypting. It is not authenticated: a wrong value only
+   * picks a key that fails to decrypt.
    */
-  senderPublicKey: Base58
-
-  /**
-   * The keys used to decrypt a graph can be rotated at any time. We include the public key of the
-   * "recipient" (e.g. the team keys at time of authoring) so that we know which generation of keys
-   * to use when decrypting.
-   */
-  recipientPublicKey: Base58
+  keyId: Base58
 }
 
 /** A link consists of a body, as well as a hash calculated from the body. */

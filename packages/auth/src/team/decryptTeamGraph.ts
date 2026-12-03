@@ -2,6 +2,7 @@ import {
   type Hash,
   createKeyring,
   decryptLink,
+  keyId,
   type Keyring,
   type KeysetWithSecrets,
   type MaybePartlyDecryptedGraph,
@@ -81,7 +82,7 @@ export const decryptTeamGraph = ({
 
   const rootLink = encryptedLinks[root]
   assert(rootLink, `Can't decrypt team graph: the root link is missing`)
-  const rootKeys = keyring[rootLink.recipientPublicKey]
+  const rootKeys = keyring[rootLink.keyId]
 
   // This walk is iterative rather than recursive. The graph and its child map come from a peer, so
   // its depth is the peer's choice; recursion made a deep chain a stack overflow rather than an
@@ -118,7 +119,7 @@ export const decryptTeamGraph = ({
     // ciphertext, so we always reconstruct the body from the bytes the hash commits to.
     //
     // We decrypt against the whole keyring rather than just this path's `previousKeys`. Each link
-    // names the exact generation it was sealed to (`recipientPublicKey`), so the keyring picks the
+    // names the exact generation it was sealed to (`keyId`), so the keyring picks the
     // right one — but this walk visits links in graph order, not causal order, and a link authored
     // on a concurrent branch can be reached before this path has reduced the rotation that produced
     // its generation. Threading a single generation would then fail to open a link we hold the key
@@ -150,7 +151,7 @@ export const decryptTeamGraph = ({
     let newKeys: KeysetWithSecrets | undefined
     try {
       newKeys = keys(newState, recipient, TEAM_SCOPE, checkedKeys)
-      keyring[newKeys.encryption.publicKey] = newKeys
+      keyring[keyId(newKeys)] = newKeys
     } catch {
       newKeys = previousKeys
     }

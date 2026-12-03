@@ -1,4 +1,4 @@
-import { createKeyset, type KeysetWithSecrets } from '@localfirst/crdx'
+import { createKeyset, keyId, type KeysetWithSecrets } from '@localfirst/crdx'
 import * as crypto from '@localfirst/crypto'
 import { pack, unpack } from 'msgpackr'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -31,7 +31,7 @@ describe('checked key material owned by a team', () => {
   it('checks imported material once and owns every returned field', () => {
     const { store, recipient } = fixture()
     const signature = vi.spyOn(crypto, 'isValidSignatureKeypair')
-    const encryption = vi.spyOn(crypto, 'isValidEncryptionKeypair')
+    const encryption = vi.spyOn(crypto, 'isValidKemKeypair')
     const owned = store.import(recipient)
     expect(owned).toEqual(recipient)
     expect(owned).not.toBe(recipient)
@@ -64,9 +64,9 @@ describe('checked key material owned by a team', () => {
     const { store, recipient, role, box } = fixture()
     const owned = store.import(recipient)
     vi.stubGlobal('WeakRef', undefined)
-    const decrypt = vi.spyOn(crypto.asymmetric, 'decryptBytes')
+    const decrypt = vi.spyOn(crypto.kem, 'decryptBytes')
     const signature = vi.spyOn(crypto, 'isValidSignatureKeypair')
-    const encryption = vi.spyOn(crypto, 'isValidEncryptionKeypair')
+    const encryption = vi.spyOn(crypto, 'isValidKemKeypair')
     for (let n = 0; n < 100; n++) {
       const lockboxes = snapshotLockboxes([copy(box)])
       expect(store.keyMap(lockboxes, owned).ROLE.private[0]).toEqual(role)
@@ -78,9 +78,9 @@ describe('checked key material owned by a team', () => {
 
   it.each([
     'ciphertext',
-    'sender',
     'recipient name',
-    'recipient public key',
+    'recipient key id',
+    'contents key id',
     'contents name',
     'contents generation',
     'contents commitment',
@@ -96,16 +96,16 @@ describe('checked key material owned by a team', () => {
         changed.encryptedPayload[0] ^= 1 // eslint-disable-line no-bitwise
         break
       }
-      case 'sender': {
-        changed.encryptionKey.publicKey = other.encryption.publicKey
-        break
-      }
       case 'recipient name': {
         changed.recipient.name = 'other'
         break
       }
-      case 'recipient public key': {
-        changed.recipient.publicKey = other.encryption.publicKey
+      case 'recipient key id': {
+        changed.recipient.keyId = keyId(other)
+        break
+      }
+      case 'contents key id': {
+        changed.contents.keyId = keyId(other)
         break
       }
       case 'contents name': {
@@ -152,7 +152,7 @@ describe('checked key material owned by a team', () => {
     corrupt.signature.secretKey = other.signature.secretKey
     expect(() => store.open(box, corrupt)).toThrow()
     expect(() => store.open(box, other)).toThrow()
-    const decrypt = vi.spyOn(crypto.asymmetric, 'decryptBytes')
+    const decrypt = vi.spyOn(crypto.kem, 'decryptBytes')
     expect(store.open(box, { ...recipient, secretKey: other.secretKey })).toEqual(expected)
     expect(decrypt).toHaveBeenCalledTimes(1)
     expect(new CheckedKeyStore().open(box, recipient)).toEqual(expected)
@@ -215,7 +215,7 @@ describe('bounded retention of explicit lookup keys', () => {
   it('keeps the last selection recipient only until another recipient selects', () => {
     const { store, recipient, box } = fixture()
     const lockboxes = snapshotLockboxes([box])
-    const decrypt = vi.spyOn(crypto.asymmetric, 'decryptBytes')
+    const decrypt = vi.spyOn(crypto.kem, 'decryptBytes')
     const first = store.keyMap(lockboxes, recipient)
     expect(store.keyMap(lockboxes, recipient)).toBe(first)
     expect(store.keyMap(lockboxes, createKeyset({ type: 'DEVICE', name: 'other' })).ROLE).toBe(

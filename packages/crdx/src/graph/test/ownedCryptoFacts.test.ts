@@ -1,4 +1,4 @@
-import { asymmetric, signatures } from '@localfirst/crypto'
+import { symmetric, signatures } from '@localfirst/crypto'
 import {
   createGraph,
   append,
@@ -7,6 +7,7 @@ import {
   getSequence,
   verifyLinkSignature,
 } from 'graph/index.js'
+import { keyId } from 'keyset/index.js'
 import { createTestSigner, TEST_GRAPH_KEYS as keys } from 'util/testing/setup.js'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -77,7 +78,7 @@ describe('owned immutable cryptographic facts', () => {
   it('reuses ciphertext decryption while keeping nested plaintext bytes private', () => {
     const graph = build()
     const input = graph.encryptedLinks[getHead(graph)[0].hash]
-    const decrypt = vi.spyOn(asymmetric, 'decryptBytes')
+    const decrypt = vi.spyOn(symmetric, 'decryptBytes')
     try {
       const first = decryptLink<any, any>(input, keys)
       first.body.payload.bytes[0] = 9
@@ -115,20 +116,17 @@ describe('owned immutable cryptographic facts', () => {
     }
   })
 
-  it('rejects changed cipher, sender key and secret key after a cached decryption', () => {
+  it('rejects changed cipher, key id and secret key after a cached decryption', () => {
     const graph = build()
     const input = graph.encryptedLinks[getHead(graph)[0].hash]
     decryptLink(input, keys)
     const cipher = Uint8Array.from(input.encryptedBody)
     cipher[0] = (cipher[0] + 1) % 256
     expect(() => decryptLink({ ...input, encryptedBody: cipher }, keys)).toThrow()
-    expect(() =>
-      decryptLink({ ...input, senderPublicKey: eve.keys.encryption.publicKey }, keys)
-    ).toThrow()
-    const wrongKeys = {
-      ...keys,
-      encryption: { ...keys.encryption, secretKey: eve.keys.encryption.secretKey },
-    }
+    // A key id naming another keyset picks that keyset, which can't decrypt the link
+    const eveKeyring = { [keyId(eve.keys)]: eve.keys, [keyId(keys)]: keys }
+    expect(() => decryptLink({ ...input, keyId: keyId(eve.keys) }, eveKeyring)).toThrow()
+    const wrongKeys = { ...keys, secretKey: eve.keys.secretKey }
     expect(() => decryptLink(input, wrongKeys)).toThrow()
     // Signature changes cannot be hidden by a cached body: callers validate the current signature.
     const changed = decryptLink({ ...input, signature: graph.links[graph.root].signature }, keys)

@@ -6,6 +6,7 @@ import {
   merge,
   redactKeys,
   validate,
+  keyId,
 } from '@localfirst/crdx'
 import { symmetric } from '@localfirst/crypto'
 import * as lockbox from 'lockbox/index.js'
@@ -18,6 +19,7 @@ import { KeyType } from 'util/index.js'
 import { setup } from 'util/testing/index.js'
 import { describe, expect, it } from 'vitest'
 import {
+  keysFor,
   buildEncryptedLink,
   expectRejectedEverywhere,
   forge,
@@ -83,7 +85,7 @@ describe('security candidate PoCs: team and lockbox state', () => {
         ({ contents }) =>
           contents.type === KeyType.ROLE && contents.name === CHANNEL && contents.generation === 0
       )
-      .map(({ recipient }) => lockbox.create(attackerRoleKeys, recipient))
+      .map(({ recipient }) => lockbox.create(attackerRoleKeys, keysFor(alice.team, recipient)))
 
     const rotation = append({
       graph: eve.team.graph,
@@ -145,7 +147,7 @@ describe('security candidate PoCs: team and lockbox state', () => {
         contents.type === KeyType.ROLE && contents.name === CHANNEL && contents.generation === 0
     )
     const rotationLockboxes = current.map(({ recipient }) =>
-      lockbox.create(nextRoleKeys, recipient)
+      lockbox.create(nextRoleKeys, keysFor(alice.team, recipient))
     )
     const charlieBox = rotationLockboxes.find(box => box.recipient.name === charlie.userId)
     expect(charlieBox).toBeDefined()
@@ -229,7 +231,7 @@ describe('security candidate PoCs: team and lockbox state', () => {
         ({ contents }) =>
           contents.type === KeyType.TEAM &&
           contents.generation === loaded.teamKeys().generation &&
-          contents.publicKey === loaded.teamKeys().encryption.publicKey
+          contents.keyId === keyId(loaded.teamKeys())
       )
     )
     const losingAction = actions.find(action => action !== winningAction)
@@ -365,7 +367,6 @@ describe('security candidate PoCs: team and lockbox state', () => {
       buildEncryptedLink({
         body,
         teamKeys: alice.team.teamKeys(),
-        senderKeys: alice.device.keys,
         signWith: alice.device.keys,
       })
     )

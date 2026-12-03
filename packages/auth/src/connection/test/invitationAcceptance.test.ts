@@ -1,5 +1,5 @@
 import type { Keyring } from '@localfirst/crdx'
-import { asymmetric, hash, randomKey, type Base58 } from '@localfirst/crypto'
+import { hash, kem, randomKey, signatures, type Base58 } from '@localfirst/crypto'
 import { assert, eventPromise } from '@localfirst/shared'
 import type { ConnectionMessage } from 'connection/message.js'
 import type { InviteeIdentityClaim, InviteeMemberContext } from 'connection/types.js'
@@ -42,13 +42,13 @@ describe('invitation acceptance wire format', () => {
   // team keyring, which ride only inside the ciphertext. Beyond checking the schema, we scan the
   // packed wire bytes for the graph bytes and for every secret key in the keyring, so this holds
   // for the bytes actually sent, not just for the object shape.
-  it('sends only {version, senderDeviceId, senderPublicKey, encryptedAcceptance} in the clear', async () => {
+  it('sends only {version, senderDeviceId, encryptedAcceptance, signature} in the clear', async () => {
     const fixture = await captureAcceptance()
 
     expect(Object.keys(fixture.payload).sort()).toEqual([
       'encryptedAcceptance',
       'senderDeviceId',
-      'senderPublicKey',
+      'signature',
       'version',
     ])
     expect(fixture.payload.encryptedAcceptance).toBeInstanceOf(Uint8Array)
@@ -95,11 +95,11 @@ describe('invitation acceptance wire format', () => {
     ).toThrow()
   })
 
-  // `encryptedAcceptance` is a msgpack wrapper {nonce, message, senderPublicKey} in which only
-  // `message` (the sealed box, XSalsa20-Poly1305) is MAC-protected; the wrapper bytes themselves
-  // are not. So "every flipped bit is rejected" is not the actual guarantee — a flip in wrapper
-  // metadata the opener ignores can decrypt successfully. The guarantee that matters is that no
-  // corruption can change what the invitee ends up accepting. This test flips one bit at every
+  // `encryptedAcceptance` is an X-Wing box: a msgpack wrapper {kemCiphertext, nonce, message} in
+  // which `message` is XChaCha20-Poly1305 with the KEM ciphertext as associated data. The wrapper's
+  // framing bytes aren't authenticated themselves, so "every flipped bit is rejected" is not
+  // quite the guarantee. The guarantee that matters is that no corruption can change what the
+  // invitee ends up accepting. This test flips one bit at every
   // byte position (sampled by a stride when the blob is large, endpoints always included) and
   // asserts each result either fails to open or opens to the byte-identical honest envelope; it
   // also checks truncated and empty blobs, and that only a small minority of positions are inert.
@@ -140,10 +140,10 @@ describe('invitation acceptance wire format', () => {
     }
   })
 
-  // The outer payload must be *exactly* the v4 schema: no unknown extra fields (which could smuggle
+  // The outer payload must be *exactly* the v5 schema: no unknown extra fields (which could smuggle
   // data past the envelope), no missing fields, no other version. This pins the strictness of the
   // schema check, not every possible malformed payload.
-  it('rejects outer payloads that are not exactly the v4 schema', async () => {
+  it('rejects outer payloads that are not exactly the v5 schema', async () => {
     const fixture = await captureAcceptance()
 
     expect(() =>
@@ -152,9 +152,9 @@ describe('invitation acceptance wire format', () => {
     expect(() =>
       openExpectedAcceptance({ ...fixture, payload: { ...fixture.payload, version: 3 } })
     ).toThrow()
-    const { senderPublicKey: _, ...missingSenderKey } = fixture.payload
+    const { signature: _, ...missingSignature } = fixture.payload
     expect(() =>
-      openExpectedAcceptance({ ...fixture, payload: missingSenderKey as ExpectedPayload })
+      openExpectedAcceptance({ ...fixture, payload: missingSignature as ExpectedPayload })
     ).toThrow()
   })
 
@@ -176,11 +176,11 @@ describe('invitation acceptance wire format', () => {
     expect(() => openExpectedAcceptance({ ...fixture, proof: laterHandshakeProof })).toThrow()
   })
 
-  // The invitation seed is a bearer secret — anyone who learns it can encrypt a well-formed
-  // welcome. So the envelope's sender fields must be checkable against the graph the envelope
-  // itself delivered: the inner (encrypted, tamper-proof) acceptorDeviceId must match the outer
-  // senderDeviceId, and that device's registered encryption key must be the key the ciphertext
-  // authenticates. Here we check the rule against the honest capture using the oracle's own copy
+  // The invitation's encryption key is public on the graph, and an X-Wing box doesn't say who made
+  // it — anyone can encrypt a well-formed welcome. So the envelope's sender fields must be
+  // checkable against the graph the envelope itself delivered: the inner (encrypted) acceptorDeviceId
+  // must match the outer senderDeviceId, and the outer signature over the ciphertext must verify
+  // under the signing key that graph registers for that device. Here we check the rule against the honest capture using the oracle's own copy
   // of it; the production check (`invitationAcceptanceSenderIsActive`) is exercised end to end in
   // validateInvitationAcceptance.test.ts.
   it('binds the sender to a device registered in the delivered graph', async () => {
@@ -197,29 +197,40 @@ describe('invitation acceptance wire format', () => {
         acceptance
       )
     ).toBe(false)
-    // Same device id, different key: the key that authenticated the ciphertext must be the one the
-    // team graph registers for that device.
+    // Same device id, signed with another key: the signature must verify under the key the team
+    // graph registers for that device.
+    const signedByEve = signatures.sign(
+      [
+        fixture.payload.version,
+        fixture.payload.senderDeviceId,
+        fixture.payload.encryptedAcceptance,
+      ],
+      fixture.eve.device.keys.signature.secretKey,
+      ACCEPTANCE_SIGNATURE_CONTEXT
+    )
+    expect(senderIsActive(state, { ...fixture.payload, signature: signedByEve }, acceptance)).toBe(
+      false
+    )
+    // The signature covers the ciphertext: it can't be moved onto another box.
+    const otherBox = kem.encryptBytes({
+      secret: acceptance,
+      recipientPublicKey: generateStarterKeys(fixture.invitationSeed).encryption.publicKey,
+    })
     expect(
-      senderIsActive(
-        state,
-        {
-          ...fixture.payload,
-          senderPublicKey: fixture.eve.device.keys.encryption.publicKey,
-        },
-        acceptance
-      )
+      senderIsActive(state, { ...fixture.payload, encryptedAcceptance: otherBox }, acceptance)
     ).toBe(false)
   })
 })
 
 const ACCEPTANCE_DOMAIN = 'localfirst-auth/invitation-acceptance'
-const ACCEPTANCE_VERSION = 4
+const ACCEPTANCE_SIGNATURE_CONTEXT = 'lf/auth/invitation-acceptance'
+const ACCEPTANCE_VERSION = 5
 
 type ExpectedPayload = {
   version: number
   senderDeviceId: string
-  senderPublicKey: string
   encryptedAcceptance: Uint8Array
+  signature: string
   [key: string]: unknown
 }
 
@@ -310,15 +321,14 @@ const openExpectedAcceptance = ({
   proof,
   claim,
 }: Omit<AcceptanceFixture, 'eve'>): ExpectedAcceptance => {
-  assertExactKeys(payload, ['encryptedAcceptance', 'senderDeviceId', 'senderPublicKey', 'version'])
+  assertExactKeys(payload, ['encryptedAcceptance', 'senderDeviceId', 'signature', 'version'])
   assert(payload.version === ACCEPTANCE_VERSION, 'Unsupported invitation acceptance')
   assert(payload.encryptedAcceptance instanceof Uint8Array, 'Acceptance is not encrypted')
 
   const starterKeys = generateStarterKeys(invitationSeed)
-  const decrypted = asymmetric.decryptBytes({
+  const decrypted = kem.decryptBytes({
     cipher: payload.encryptedAcceptance,
     recipientSecretKey: starterKeys.encryption.secretKey,
-    senderPublicKey: payload.senderPublicKey as Base58,
   })
   assertExpectedAcceptance(decrypted)
 
@@ -350,7 +360,12 @@ const senderIsActive = (
 ) => {
   if (acceptance.acceptorDeviceId !== payload.senderDeviceId) return false
   try {
-    return select.device(state, payload.senderDeviceId).keys.encryption === payload.senderPublicKey
+    return signatures.verify({
+      payload: [payload.version, payload.senderDeviceId, payload.encryptedAcceptance],
+      signature: payload.signature as Base58,
+      publicKey: select.device(state, payload.senderDeviceId).keys.signature,
+      context: ACCEPTANCE_SIGNATURE_CONTEXT,
+    })
   } catch {
     return false
   }

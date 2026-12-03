@@ -1,4 +1,4 @@
-import { createKeyset, merge, redactKeys, type KeyScope } from '@localfirst/crdx'
+import { createKeyset, keyId, merge, redactKeys, type KeyScope } from '@localfirst/crdx'
 import * as lockbox from 'lockbox/index.js'
 import { pack, unpack } from 'msgpackr'
 import { ADMIN } from 'role/index.js'
@@ -51,13 +51,18 @@ const operations: Record<string, (f: Fixture) => Operation> = {
     run: () => alice.team.removeMemberRole(bob.userId, CHANNEL),
   }),
   REMOVE_ROLE: ({ alice }) => ({ peer: alice, run: () => alice.team.removeRole(CHANNEL) }),
-  REMOVE_DEVICE: ({ bob }) => ({ peer: bob, run: () => bob.team.removeDevice(bob.deviceId) }),
+  // Run by the admin: rotating keys delivers each role's new keys to the admin role, and only admins
+  // hold its public key, so a non-admin's producer refuses before getting this far.
+  REMOVE_DEVICE: ({ alice, bob }) => ({
+    peer: alice,
+    run: () => alice.team.removeDevice(bob.deviceId),
+  }),
   REMOVE_SERVER: ({ alice, server }) => ({
     peer: alice,
     run: () => alice.team.removeServer(server.serverId),
   }),
-  CHANGE_MEMBER_KEYS: ({ bob }) =>
-    keyChangeOperation(bob, { type: KeyType.USER, name: bob.userId }),
+  CHANGE_MEMBER_KEYS: ({ alice }) =>
+    keyChangeOperation(alice, { type: KeyType.USER, name: alice.userId }),
   CHANGE_SERVER_KEYS: ({ alice, server }) =>
     keyChangeOperation(alice, { type: KeyType.SERVER, name: server.serverId }),
   ROTATE_KEYS: ({ alice, bob }) => ({
@@ -77,6 +82,8 @@ const modifiedPeerGraph = ({ peer, run, legacyAction }: Operation) => {
   let action = legacyAction?.()
   if (action === undefined) {
     const captured = new Error('captured modified-peer action')
+    // A modified peer is one without the protocol gate
+    const gate = vi.spyOn(peer.team as any, 'assertEnabled').mockImplementation(() => {})
     const dispatch = vi.spyOn(peer.team, 'dispatch').mockImplementation(nextAction => {
       action = nextAction
       throw captured
@@ -85,6 +92,7 @@ const modifiedPeerGraph = ({ peer, run, legacyAction }: Operation) => {
       expect(run).toThrow(captured)
     } finally {
       dispatch.mockRestore()
+      gate.mockRestore()
     }
   }
   expect(action).toBeDefined()
@@ -234,6 +242,30 @@ describe('removal and rotation are disabled on the Quiet protocol', () => {
     expect(
       teams.load(charlie.team.save(), charlie.localContext, charlie.team.teamKeyring()).teamName
     ).toBe('still usable')
+  })
+
+  // The retained producer, should rotation return: each role's new keys go to the admin role too,
+  // and lockboxes name keys only by key id, so only an admin has the admin role's public key.
+  it('builds role rotations only for an admin, addressed to the admin role by key id', () => {
+    const { alice, bob } = fixture()
+
+    // @ts-expect-error Exercise the private producer directly.
+    expect(() => bob.team.rotateKeys({ type: KeyType.USER, name: bob.userId })).toThrow(
+      'Only an admin can rotate role keys'
+    )
+
+    // @ts-expect-error Exercise the private producer directly.
+    const lockboxes: lockbox.Lockbox[] = alice.team.rotateKeys({
+      type: KeyType.ROLE,
+      name: CHANNEL,
+    })
+    const forAdmins = lockboxes.filter(
+      ({ recipient }) => recipient.type === KeyType.ROLE && recipient.name === ADMIN
+    )
+    expect(forAdmins).toHaveLength(1)
+    expect(forAdmins[0].recipient.keyId).toBe(keyId(alice.team.adminKeys()))
+    const opened = lockbox.open(forAdmins[0], alice.team.adminKeys())
+    expect(opened).toMatchObject({ type: KeyType.ROLE, name: CHANNEL, generation: 1 })
   })
 
   it('retains invitations, additions, private encryption and the admin channel-delete predicate', () => {

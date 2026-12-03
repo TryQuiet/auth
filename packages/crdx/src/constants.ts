@@ -6,12 +6,14 @@ export const SIGNATURE = 'SIGNATURE'
 export const ENCRYPTION = 'ENCRYPTION'
 export const SYMMETRIC = 'SYMMETRIC'
 export const LINK_HASH = 'LINK_HASH'
+export const KEY_ID = 'KEY_ID'
 
 export const HashPurpose = {
   SIGNATURE,
   ENCRYPTION,
   SYMMETRIC,
   LINK_HASH,
+  KEY_ID,
 } as const
 
 export const ROOT = 'ROOT'

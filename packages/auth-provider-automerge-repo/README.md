@@ -89,8 +89,8 @@ Here's how that works under the hood:
   which she records on the team.
 - Alice then sends him the team's serialized graph, so he has a complete copy. He can use this to
   verify that this is in fact the team he was invited to, and to obtain Alice's public keys.
-- Alice and Bob use each other's public keys to exchange asymmetrically encrypted seed information
-  and agree on a session key, which they begin using to symmetrically encrypt further communication.
+- Alice and Bob each encrypt a random seed to the other's X-Wing public key and combine the two
+  seeds into a session key, which they begin using to symmetrically encrypt further communication.
 - Once that is done, the authenticated network adapter re-emits the `peer-candidate` event to the
   network subsystem.
 

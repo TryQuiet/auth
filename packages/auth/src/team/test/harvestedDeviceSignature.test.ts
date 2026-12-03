@@ -1,11 +1,12 @@
 import {
   hashEncryptedLink,
+  keyId,
   redactKeys,
   verifyLinkSignature,
   type EncryptedLink,
   type KeysetWithSecrets,
 } from '@localfirst/crdx'
-import { asymmetric } from '@localfirst/crypto'
+import { symmetric } from '@localfirst/crypto'
 import { pack, unpack } from 'msgpackr'
 import { challenge, prove } from 'connection/identity.js'
 import { ADMIN } from 'role/index.js'
@@ -68,22 +69,15 @@ const forgeViaHarvestedSignature = ({
   graph,
   action,
   victim,
-  attackerKeys,
   teamKeys,
 }: {
   graph: TeamGraph
   action: TeamAction
   victim: UserStuff
-  /** The attacker's own keypair — used only as the crypto_box sender; any keypair works. */
-  attackerKeys: KeysetWithSecrets
   teamKeys: KeysetWithSecrets
 }): TeamGraph => {
   const body = linkBody(graph, action, { kind: SignerKind.DEVICE, id: victim.deviceId })
-  const encryptedBody = asymmetric.encryptBytes({
-    secret: body,
-    recipientPublicKey: teamKeys.encryption.publicKey,
-    senderSecretKey: attackerKeys.encryption.secretKey,
-  })
+  const encryptedBody = symmetric.encryptBytes(body, teamKeys.secretKey)
   const hash = hashEncryptedLink(encryptedBody)
 
   // HARVEST: the attacker sends `hash` as a bare-string CHALLENGE_IDENTITY over the wire. Model the
@@ -94,8 +88,7 @@ const forgeViaHarvestedSignature = ({
   const encryptedLink: EncryptedLink = {
     encryptedBody,
     signature,
-    senderPublicKey: attackerKeys.encryption.publicKey,
-    recipientPublicKey: teamKeys.encryption.publicKey,
+    keyId: keyId(teamKeys),
   }
   return withInjectedLink(graph, { hash, body, encryptedLink })
 }
@@ -141,7 +134,6 @@ describe('harvested device-key signature', () => {
       graph: alice.team.graph,
       action: ADD_MANAGERS,
       victim: alice,
-      attackerKeys: bob.device.keys,
       teamKeys: alice.team.teamKeys(),
     })
 
@@ -168,7 +160,6 @@ describe('harvested device-key signature', () => {
       graph: alice.team.graph,
       action: grantEveAdmin,
       victim: alice,
-      attackerKeys: eve.device.keys,
       teamKeys: alice.team.teamKeys(),
     })
 

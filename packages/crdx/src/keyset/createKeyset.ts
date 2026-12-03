@@ -1,4 +1,4 @@
-﻿import { hash, asymmetric, signatures, stretch, randomKey } from '@localfirst/crypto'
+﻿import { hash, kem, signatures, stretch, randomKey } from '@localfirst/crypto'
 import { type KeyScope, type KeysetWithSecrets } from './types.js'
 import { HashPurpose } from 'constants.js'
 import { type Optional } from 'util/index.js'
@@ -23,7 +23,7 @@ export const createKeyset = (
     name,
     generation: 0,
     signature: signatures.keyPair(hash(SIGNATURE, stretchedSeed).slice(0, 32)),
-    encryption: asymmetric.keyPair(hash(ENCRYPTION, stretchedSeed).slice(0, 32)),
+    encryption: kem.keyPair(hash(ENCRYPTION, stretchedSeed).slice(0, 32)),
     secretKey: hash(SYMMETRIC, stretchedSeed),
   }
 }

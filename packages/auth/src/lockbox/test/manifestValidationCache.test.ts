@@ -31,6 +31,7 @@ describe('owned manifest structural validation', () => {
         ])
         expect(lockboxesInScope(state, { type: 'ROLE', name: 'unknown' })).toEqual([])
       }
+      // Two manifests, each with two base58 fields (key id and commitment)
       expect(decode).toHaveBeenCalledTimes(4)
     } finally {
       decode.mockRestore()
@@ -42,7 +43,7 @@ describe('owned manifest structural validation', () => {
     ['name', ''],
     ['generation', -1],
     ['version', 0],
-    ['publicKey', 'invalid'],
+    ['keyId', 'invalid'],
     ['commitment', 'invalid'],
     ['extra', true],
   ])('rechecks changed caller-owned %s after a successful validation', (field, value) => {
@@ -54,15 +55,15 @@ describe('owned manifest structural validation', () => {
 
   it('does not trust frozen caller-owned accessors after an earlier successful check', () => {
     const original = box().contents
-    let { publicKey } = original
+    let { keyId } = original
     const manifest = Object.freeze({
       ...original,
-      get publicKey() {
-        return publicKey
+      get keyId() {
+        return keyId
       },
     })
     expect(isKeyManifest(manifest)).toBe(true)
-    publicKey = '' as typeof publicKey
+    keyId = '' as typeof keyId
     expect(isKeyManifest(manifest)).toBe(false)
   })
 

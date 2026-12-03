@@ -1,4 +1,5 @@
-import { asymmetric, signatures, LINK_AUTHORSHIP } from '@localfirst/crypto'
+import { symmetric, signatures, LINK_AUTHORSHIP } from '@localfirst/crypto'
+import { keyId } from 'keyset/index.js'
 import { createGraph, getRoot, hashEncryptedLink, serialize } from 'graph/index.js'
 import { createStore } from 'store/index.js'
 import 'util/testing/expect/toBeValid'
@@ -74,11 +75,7 @@ describe('createStore', () => {
 
     // 🦹‍♀️ She reencrypts and re-signs the link with her own keys — the team keys let her build a
     // well-formed box, and nothing stops her signing her own handiwork
-    const encryptedBody = asymmetric.encryptBytes({
-      secret: rootLink.body,
-      recipientPublicKey: keys.encryption.publicKey,
-      senderSecretKey: eve.keys.encryption.secretKey,
-    })
+    const encryptedBody = symmetric.encryptBytes(rootLink.body, keys.secretKey)
     graph.encryptedLinks[tamperedGraph.root] = {
       encryptedBody,
       signature: signatures.sign(
@@ -86,8 +83,7 @@ describe('createStore', () => {
         eve.keys.signature.secretKey,
         LINK_AUTHORSHIP
       ),
-      recipientPublicKey: keys.encryption.publicKey,
-      senderPublicKey: eve.keys.encryption.publicKey,
+      keyId: keyId(keys),
     }
 
     const tamperedSerializedGraph = serialize(tamperedGraph)

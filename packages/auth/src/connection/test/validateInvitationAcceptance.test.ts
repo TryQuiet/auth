@@ -1,5 +1,5 @@
 import { getSequence, merge } from '@localfirst/crdx'
-import { signatures } from '@localfirst/crypto'
+import { INVITATION_ACCEPTANCE, signatures } from '@localfirst/crypto'
 import { assert, eventPromise } from '@localfirst/shared'
 import type { ConnectionMessage } from 'connection/message.js'
 import { createInvitationAcceptance } from 'connection/invitationAcceptance.js'
@@ -91,10 +91,10 @@ describe('invitee validation of the welcome (ACCEPT_INVITATION)', () => {
     expect(device.outcome.kind).toBe('joined')
   })
 
-  // The connection must send the welcome exactly once, and only in the encrypted v4 envelope.
+  // The connection must send the welcome exactly once, and only in the encrypted v5 envelope.
   // Counting on the wire guards against a duplicate send or a residual plaintext/legacy-format
   // path that an attacker could trigger as a downgrade.
-  it('sends exactly one welcome per handshake, always in the encrypted v4 envelope', async () => {
+  it('sends exactly one welcome per handshake, always in the encrypted v5 envelope', async () => {
     const { alice, bob } = setup('alice', { user: 'bob', member: false })
     const { seed, teamId } = alice.team.inviteMember()
     const result = await connectInvitee({
@@ -103,7 +103,7 @@ describe('invitee validation of the welcome (ACCEPT_INVITATION)', () => {
     })
 
     expect(result.channel.acceptanceCount).toBe(1)
-    expect(result.channel.acceptance).toHaveProperty('version', 4)
+    expect(result.channel.acceptance).toHaveProperty('version', 5)
     expect(result.channel.acceptance).toHaveProperty('encryptedAcceptance', expect.any(Uint8Array))
   })
 
@@ -209,6 +209,68 @@ describe('invitee validation of the welcome (ACCEPT_INVITATION)', () => {
           inviteeClaim.possessionProof
         )
         return acceptanceFrom(spoof, eve.device)(payload, inviteeClaim)
+      },
+    })
+
+    expect(result.outcome).toMatchObject({
+      kind: 'rejected',
+      error: { type: 'INVITATION_PROOF_INVALID' },
+    })
+  })
+
+  // A welcome is an X-Wing box, which anyone can make for the invitation's public key, so the
+  // sending device signs it. Here the welcome names Alice's (registered, active) device and is
+  // otherwise honest, but the signature is Eve's: the sender check verifies it under the key the
+  // delivered graph registers for Alice's device, so it must reject.
+  it('rejects a welcome that is not signed by the device it names', async () => {
+    const { alice, bob, eve } = setup(
+      'alice',
+      { user: 'bob', member: false },
+      { user: 'eve', member: false }
+    )
+    const { seed, teamId } = alice.team.inviteMember()
+
+    const result = await connectInvitee({
+      acceptor: alice.connectionContext,
+      invitee: { user: bob.user, device: bob.device, invitationSeed: seed, expectedTeamId: teamId },
+      rewrite: payload => ({
+        ...payload,
+        signature: signatures.sign(
+          [payload.version, payload.senderDeviceId, payload.encryptedAcceptance],
+          eve.device.keys.signature.secretKey,
+          INVITATION_ACCEPTANCE
+        ),
+      }),
+    })
+
+    expect(result.outcome).toMatchObject({
+      kind: 'rejected',
+      error: { type: 'INVITATION_PROOF_INVALID' },
+    })
+  })
+
+  // The signature covers the ciphertext. Someone who can't sign as Alice keeps her real signature
+  // and swaps in a welcome of their own (here, a graph that admits the live claim, encrypted to
+  // the invitation and naming Alice's device inside). It must not verify.
+  it('rejects an honest signature moved onto a different welcome', async () => {
+    const { alice, bob } = setup('alice', { user: 'bob', member: false })
+    const { seed, teamId } = alice.team.inviteMember()
+    const acceptorTeam = cloneTeam(alice.team, alice.connectionContext)
+    const spoof = cloneTeam(alice.team, alice.connectionContext)
+
+    const result = await connectInvitee({
+      acceptor: withTeam(alice.connectionContext, acceptorTeam),
+      invitee: { user: bob.user, device: bob.device, invitationSeed: seed, expectedTeamId: teamId },
+      rewrite(payload, inviteeClaim) {
+        assert(inviteeClaim.claim.invitationKind === 'member')
+        spoof.admitMember(
+          inviteeClaim.proofOfInvitation,
+          inviteeClaim.claim,
+          inviteeClaim.possessionProof
+        )
+        const swapped = acceptanceFrom(spoof, alice.device)(payload, inviteeClaim)
+        expect(swapped.encryptedAcceptance).not.toEqual(payload.encryptedAcceptance)
+        return { ...swapped, signature: payload.signature }
       },
     })
 

@@ -23,12 +23,13 @@ export type KeyMetadata = KeyScope & {
 }
 
 /**
- * A Keyset contains one secret key for symmetric encryption, as well as two keypairs, for
- * asymmetric encryption and signatures, respectively.
+ * A Keyset contains one secret key for symmetric encryption, as well as two keypairs: an X-Wing
+ * (ML-KEM-768 + X25519) keypair for public-key encryption with `kem`, and an Ed25519 keypair for
+ * signatures.
  * */
 export type KeysetWithSecrets = KeyMetadata & {
   secretKey: Base58 // for symmetric encryption
-  encryption: Base58Keypair // for asymmetric encryption
+  encryption: Base58Keypair // X-Wing, for `kem` encryption
   signature: Base58Keypair
 }
 
@@ -39,8 +40,8 @@ export type Keyset = KeyMetadata & {
 }
 
 /**
- * A Keyring is a dictionary of keysets (including secrets), indexed by the public part of the
- * asymmetric encryption key
+ * A Keyring is a dictionary of keysets (including secrets), indexed by `keyId` (a hash of the
+ * keyset's encryption public key)
  * */
 export type Keyring = Record<string, KeysetWithSecrets>
 

@@ -1,7 +1,6 @@
 import { CommitmentIndex } from '../lockbox/commitmentIndex.js'
 import { isLockboxCollection, isLockboxSnapshot } from '../lockbox/snapshot.js'
-import { ROOT, type Keyset } from '@localfirst/crdx'
-import { isBase58KeyOfLength } from '@localfirst/crypto'
+import { keyId, ROOT, type Keyset } from '@localfirst/crdx'
 import { type Logger } from '@localfirst/shared'
 import {
   isKeyManifest,
@@ -379,7 +378,7 @@ const actionPolicyReason = (
         recipient.type === INVITATION_ROLE_GRANT_KEY_TYPE &&
         recipient.name === invitation.id &&
         recipient.generation === 0 &&
-        recipient.publicKey === invitation.roleGrantPublicKey
+        recipient.keyId === invitation.roleGrantKeyId
       ) {
         return undefined
       }
@@ -398,7 +397,7 @@ const actionPolicyReason = (
         recipient.type === KeyType.EPHEMERAL &&
         recipient.name === KeyType.EPHEMERAL &&
         recipient.generation === 0 &&
-        recipient.publicKey === invitation.encryptionPublicKey
+        recipient.keyId === keyId(invitation.encryptionPublicKey)
       ) {
         return undefined
       }
@@ -729,7 +728,7 @@ const replacementRecipientForIdentityRotation = (
       contents.type === KeyType.USER &&
       contents.name === owner &&
       contents.generation === candidate.generation &&
-      contents.publicKey === candidate.publicKey &&
+      contents.keyId === candidate.keyId &&
       recipient.type === KeyType.DEVICE
   )
   return hasDelivery ? candidate : undefined
@@ -774,14 +773,14 @@ const recipientForKeys = (keys: Keyset): RecipientManifest => ({
   type: keys.type,
   name: keys.name,
   generation: keys.generation,
-  publicKey: keys.encryption,
+  keyId: keyId(keys),
 })
 
 const recipientForContents = (contents: Lockbox['contents']): RecipientManifest => ({
   type: contents.type,
   name: contents.name,
   generation: contents.generation,
-  publicKey: contents.publicKey,
+  keyId: contents.keyId,
 })
 
 const recipientMatchesKeys = (recipient: RecipientManifest, keys: Keyset) =>
@@ -803,7 +802,7 @@ const knownContents = (state: TeamState, contents: Lockbox['contents']) =>
       candidate.contents.type === contents.type &&
       candidate.contents.name === contents.name &&
       candidate.contents.generation === contents.generation &&
-      candidate.contents.publicKey === contents.publicKey &&
+      candidate.contents.keyId === contents.keyId &&
       candidate.contents.commitment === contents.commitment
   )
 
@@ -829,8 +828,8 @@ const scopeId = ({ type, name }: KeyScope) => `${type}:${name}`
 const scopeKey = ({ type, name }: KeyScope) => JSON.stringify([type, name])
 const keyIdentityId = ({ type, name, generation }: KeyIdentity) =>
   JSON.stringify([type, name, generation])
-const recipientId = ({ type, name, generation, publicKey }: RecipientManifest) =>
-  JSON.stringify([type, name, generation, publicKey])
+const recipientId = ({ type, name, generation, keyId }: RecipientManifest) =>
+  JSON.stringify([type, name, generation, keyId])
 const scopesMatch = (left: KeyScope, right: KeyScope) =>
   left.type === right.type && left.name === right.name
 const scopeOf = ({ contents }: Lockbox): KeyScope => ({
@@ -911,14 +910,8 @@ const isAuthorizationLockbox = (value: unknown): value is Lockbox => {
   if (typeof value === 'object' && value !== null && structurallyValidated.has(value as Lockbox))
     return true
   if (!isRecord(value) || !hasExactKeys(value, LOCKBOX_FIELDS)) return false
-  if (!isRecord(value.encryptionKey) || !hasExactKeys(value.encryptionKey, ENCRYPTION_KEY_FIELDS)) {
-    return false
-  }
 
   const valid =
-    value.encryptionKey.type === 'EPHEMERAL' &&
-    value.encryptionKey.name === 'EPHEMERAL' &&
-    isBase58KeyOfLength(value.encryptionKey.publicKey, 32) &&
     isRecipientManifest(value.recipient) &&
     isKeyManifest(value.contents) &&
     value.encryptedPayload instanceof Uint8Array
@@ -963,7 +956,7 @@ const keysetMatchesManifest = (keys: Keyset, manifest: Lockbox['contents']) =>
   keys.type === manifest.type &&
   keys.name === manifest.name &&
   keys.generation === manifest.generation &&
-  keys.encryption === manifest.publicKey
+  keyId(keys) === manifest.keyId
 
 const isAuthorizedIdentityRotation = (
   state: TeamState,
@@ -1031,8 +1024,7 @@ const hasExactKeys = (value: Record<string, unknown>, expected: readonly string[
   return actual.length === expected.length && expected.every(key => Object.hasOwn(value, key))
 }
 
-const LOCKBOX_FIELDS = ['encryptionKey', 'recipient', 'contents', 'encryptedPayload'] as const
-const ENCRYPTION_KEY_FIELDS = ['type', 'name', 'publicKey'] as const
+const LOCKBOX_FIELDS = ['recipient', 'contents', 'encryptedPayload'] as const
 
 /**
  * The member a link acts as: the owner of the signing device, or the server itself.
