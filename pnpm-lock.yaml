@@ -528,6 +528,9 @@ importers:
       '@localfirst/auth-provider-automerge-repo':
         specifier: workspace:*
         version: link:../auth-provider-automerge-repo
+      '@localfirst/crypto':
+        specifier: workspace:*
+        version: link:../crypto
       '@localfirst/shared':
         specifier: workspace:*
         version: link:../shared
@@ -547,9 +550,6 @@ importers:
         specifier: ^8.14.2
         version: 8.17.0
     devDependencies:
-      '@localfirst/crypto':
-        specifier: workspace:*
-        version: link:../crypto
       portfinder:
         specifier: ^1.0.32
         version: 1.0.32

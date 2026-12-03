@@ -10,6 +10,7 @@ import {
   type ServerWithSecrets,
 } from '@localfirst/auth'
 import { AuthProvider, getShareId, type ShareId } from '@localfirst/auth-provider-automerge-repo'
+import { base64 } from '@localfirst/crypto'
 import { debug } from '@localfirst/shared'
 import bodyParser from 'body-parser'
 import chalk from 'chalk'
@@ -109,9 +110,10 @@ export class LocalFirstAuthSyncServer {
       }
 
       this.server = express()
-        // Parse application/json. A team registration carries the whole serialized graph, and with
-        // X-Wing keys (1,216-byte public keys, 1,120-byte ciphertexts) even a new team's graph is
-        // well over body-parser's default 100 KB limit.
+        // Parse application/json. A team registration carries the whole serialized graph, in
+        // base64url. With X-Wing keys a team's graph grows by about 13 KB per member, so
+        // body-parser's default 100 KB limit fits only a handful of members; 10 MB fits several
+        // hundred.
         .use(bodyParser.json({ limit: '10mb' }))
 
         // enable CORS
@@ -133,13 +135,14 @@ export class LocalFirstAuthSyncServer {
         .post('/teams', async (req, res) => {
           this.log('POST /teams %o', req.body)
           const { serializedGraph, teamKeyring } = req.body as {
-            serializedGraph: Uint8Array
+            /** The team's serialized graph, in base64url */
+            serializedGraph: string
             teamKeyring: Keyring
           }
 
           // rehydrate the team using the serialized graph and the keys passed in the request
           const team = new Team({
-            source: objectToUint8Array(serializedGraph),
+            source: base64.decode(serializedGraph),
             context: { server },
             teamKeyring,
           })
@@ -216,12 +219,4 @@ export class LocalFirstAuthSyncServer {
     fs.writeFileSync(serverPath, JSON.stringify(server, null, 2))
     return server
   }
-}
-
-/**
- *
- */
-function objectToUint8Array(obj: Record<number, number>): Uint8Array {
-  const arr = Object.values(obj)
-  return new Uint8Array(arr)
 }
