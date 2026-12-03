@@ -1,5 +1,5 @@
 import { createKeyset, keyId } from '@localfirst/crdx'
-import { base58, kem, keyToBytes } from '@localfirst/crypto'
+import { base64, kem, keyToBytes } from '@localfirst/crypto'
 import { pack, unpack } from 'msgpackr'
 import { describe, expect, it } from 'vitest'
 import {
@@ -235,7 +235,7 @@ describe('lockbox', () => {
     }
     const shortSymmetric = {
       ...keys,
-      secretKey: base58.encode(keyToBytes(keys.secretKey).slice(1)),
+      secretKey: base64.encode(keyToBytes(keys.secretKey).slice(1)),
     }
 
     expect(() => create(badEncryption, bob.user.keys)).toThrow(

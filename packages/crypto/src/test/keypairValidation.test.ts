@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   asymmetric,
-  base58,
+  base64,
   isBase64KeyOfLength,
   isValidEncryptionKeypair,
   isValidKemKeypair,
@@ -31,10 +31,10 @@ describe('keypair validation', () => {
     expect(
       isValidEncryptionKeypair({
         ...alice,
-        publicKey: base58.encode(keyToBytes(alice.publicKey).slice(1)),
+        publicKey: base64.encode(keyToBytes(alice.publicKey).slice(1)),
       })
     ).toBe(false)
-    expect(isValidEncryptionKeypair({ ...alice, secretKey: 'not base58!' })).toBe(false)
+    expect(isValidEncryptionKeypair({ ...alice, secretKey: 'not base64!' })).toBe(false)
   })
 
   it('rejects signature keys when either half of the secret or the public key is changed', () => {
@@ -47,11 +47,11 @@ describe('keypair validation', () => {
     changedEmbeddedPublicKey[lastIndex] = changedEmbeddedPublicKey[lastIndex] === 0 ? 1 : 0
 
     expect(isValidSignatureKeypair({ ...pair, publicKey: other.publicKey })).toBe(false)
-    expect(isValidSignatureKeypair({ ...pair, secretKey: base58.encode(changedSeed) })).toBe(false)
+    expect(isValidSignatureKeypair({ ...pair, secretKey: base64.encode(changedSeed) })).toBe(false)
     expect(
       isValidSignatureKeypair({
         ...pair,
-        secretKey: base58.encode(changedEmbeddedPublicKey),
+        secretKey: base64.encode(changedEmbeddedPublicKey),
       })
     ).toBe(false)
   })
@@ -61,7 +61,7 @@ describe('keypair validation', () => {
 
     expect(isBase64KeyOfLength(key, 32)).toBe(true)
     expect(isBase64KeyOfLength(key, 31)).toBe(false)
-    expect(isBase64KeyOfLength('not base58!', 32)).toBe(false)
+    expect(isBase64KeyOfLength('not base64!', 32)).toBe(false)
   })
 
   it('accepts X-Wing keypairs, random and seeded', () => {
@@ -84,12 +84,12 @@ describe('keypair validation', () => {
 
     expect(isValidKemKeypair({ ...alice, publicKey: bob.publicKey })).toBe(false)
     expect(isValidKemKeypair({ ...alice, secretKey: bob.secretKey })).toBe(false)
-    expect(isValidKemKeypair({ ...alice, publicKey: base58.encode(changedX25519Half) })).toBe(false)
-    expect(isValidKemKeypair({ ...alice, publicKey: base58.encode(changedMlKemHalf) })).toBe(false)
+    expect(isValidKemKeypair({ ...alice, publicKey: base64.encode(changedX25519Half) })).toBe(false)
+    expect(isValidKemKeypair({ ...alice, publicKey: base64.encode(changedMlKemHalf) })).toBe(false)
     expect(
       isValidKemKeypair({
         ...alice,
-        publicKey: base58.encode(keyToBytes(alice.publicKey).slice(1)),
+        publicKey: base64.encode(keyToBytes(alice.publicKey).slice(1)),
       })
     ).toBe(false)
     expect(isValidKemKeypair({ ...alice, extra: 'field' })).toBe(false)
