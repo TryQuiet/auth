@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { kem } from '../kem.js'
+import { signatures } from '../signatures.js'
 import { type Base58 } from '../types.js'
 import { base58 } from './base58.js'
 import { keyToBytes } from './keyToBytes.js'
@@ -31,5 +33,34 @@ describe('keyToBytes', () => {
 
     expect(bytes instanceof Uint8Array).toBe(true)
     expect(bytes).toHaveLength(6)
+  })
+})
+
+describe('keyToBytes cache', () => {
+  it('decodes long keys once, and gives every caller its own copy', () => {
+    const { publicKey } = kem.keyPair()
+    const decode = vi.spyOn(base58, 'decode')
+    try {
+      const first = keyToBytes(publicKey)
+      first.fill(0)
+      const second = keyToBytes(publicKey)
+      expect(second).not.toBe(first)
+      expect(base58.encode(second)).toBe(publicKey)
+      expect(decode).toHaveBeenCalledTimes(1)
+    } finally {
+      decode.mockRestore()
+    }
+  })
+
+  it('does not keep secret keys', () => {
+    const { secretKey } = signatures.keyPair()
+    const decode = vi.spyOn(base58, 'decode')
+    try {
+      keyToBytes(secretKey)
+      keyToBytes(secretKey)
+      expect(decode).toHaveBeenCalledTimes(2)
+    } finally {
+      decode.mockRestore()
+    }
   })
 })
