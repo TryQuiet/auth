@@ -47,6 +47,23 @@ export const isValidSignatureKeypair = (value: unknown): value is Base58Keypair 
   return sodium.memcmp(publicKey, derived.publicKey) && sodium.memcmp(secretKey, derived.privateKey)
 }
 
+/**
+ * Verifies both the encoded lengths and the public/secret correspondence of an X-Wing keypair. The
+ * X-Wing secret key is the 32-byte seed the whole keypair is expanded from, so re-deriving the
+ * public key from it checks both halves (ML-KEM-768 and X25519).
+ */
+export const isValidKemKeypair = (value: unknown): value is Base58Keypair => {
+  if (!isRecord(value)) return false
+  if (!hasExactKeys(value, ['publicKey', 'secretKey'])) return false
+  if (!isBase58KeyOfLength(value.publicKey, sodium.crypto_kem_xwing_PUBLICKEYBYTES)) return false
+  if (!isBase58KeyOfLength(value.secretKey, sodium.crypto_kem_xwing_SECRETKEYBYTES)) return false
+
+  const derived = sodium.crypto_kem_xwing_seed_keypair(keyToBytes(value.secretKey))
+  const matches = sodium.memcmp(keyToBytes(value.publicKey), derived.publicKey)
+  sodium.memzero(derived.privateKey)
+  return matches
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 

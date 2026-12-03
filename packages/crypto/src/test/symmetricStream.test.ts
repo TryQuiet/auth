@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { symmetric, randomKey } from '../index.js'
+import {
+  INVALID_STREAM_DECRYPT_ERROR_MSG,
+  StreamDecryptError,
+  symmetric,
+  randomKey,
+} from '../index.js'
 import sodium from 'libsodium-wrappers-sumo'
 import { stretch } from '../stretch.js'
 
@@ -61,6 +66,26 @@ describe('authenticated attachment stream completion', () => {
           )
         )
       ).rejects.toThrow()
+    }
+  )
+
+  it.each(['corrupt', 'wrong-key'])(
+    'reports a chunk that fails authentication (%s) as an invalid stream',
+    async attack => {
+      const key = randomKey(32)
+      const encrypted = symmetric.encryptBytesStream(stream([new Uint8Array([1])]), key)
+      const ciphertext = await collect(encrypted.encryptStream)
+      if (attack === 'corrupt') ciphertext[0][0] = (ciphertext[0][0] + 1) % 256
+      const decrypting = collect(
+        symmetric.decryptBytesStream(
+          stream(ciphertext),
+          encrypted.header,
+          attack === 'wrong-key' ? randomKey(32) : key
+        )
+      )
+
+      await expect(decrypting).rejects.toThrow(StreamDecryptError)
+      await expect(decrypting).rejects.toThrow(INVALID_STREAM_DECRYPT_ERROR_MSG)
     }
   )
 })

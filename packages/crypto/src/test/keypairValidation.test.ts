@@ -4,7 +4,9 @@ import {
   base58,
   isBase58KeyOfLength,
   isValidEncryptionKeypair,
+  isValidKemKeypair,
   isValidSignatureKeypair,
+  kem,
   keyToBytes,
   signatures,
 } from '../index.js'
@@ -60,5 +62,41 @@ describe('keypair validation', () => {
     expect(isBase58KeyOfLength(key, 32)).toBe(true)
     expect(isBase58KeyOfLength(key, 31)).toBe(false)
     expect(isBase58KeyOfLength('not base58!', 32)).toBe(false)
+  })
+
+  it('accepts X-Wing keypairs, random and seeded', () => {
+    const random = kem.keyPair()
+    const seeded = kem.keyPair('kem keypair validation vector')
+
+    expect(isValidKemKeypair(random)).toBe(true)
+    expect(isValidKemKeypair(seeded)).toBe(true)
+    expect(kem.keyPairIsValid(seeded)).toBe(true)
+  })
+
+  it('rejects X-Wing keypairs with mismatched halves, wrong sizes or extra fields', () => {
+    const alice = kem.keyPair('alice kem validation vector')
+    const bob = kem.keyPair('bob kem validation vector')
+    const changedX25519Half = keyToBytes(alice.publicKey).slice()
+    const last = changedX25519Half.length - 1
+    changedX25519Half[last] = changedX25519Half[last] === 0 ? 1 : 0
+    const changedMlKemHalf = keyToBytes(alice.publicKey).slice()
+    changedMlKemHalf[0] = changedMlKemHalf[0] === 0 ? 1 : 0
+
+    expect(isValidKemKeypair({ ...alice, publicKey: bob.publicKey })).toBe(false)
+    expect(isValidKemKeypair({ ...alice, secretKey: bob.secretKey })).toBe(false)
+    expect(isValidKemKeypair({ ...alice, publicKey: base58.encode(changedX25519Half) })).toBe(false)
+    expect(isValidKemKeypair({ ...alice, publicKey: base58.encode(changedMlKemHalf) })).toBe(false)
+    expect(
+      isValidKemKeypair({
+        ...alice,
+        publicKey: base58.encode(keyToBytes(alice.publicKey).slice(1)),
+      })
+    ).toBe(false)
+    expect(isValidKemKeypair({ ...alice, extra: 'field' })).toBe(false)
+  })
+
+  it('keeps X-Wing and X25519 keypairs apart', () => {
+    expect(isValidKemKeypair(asymmetric.keyPair('x25519 vector'))).toBe(false)
+    expect(isValidEncryptionKeypair(kem.keyPair('x-wing vector'))).toBe(false)
   })
 })

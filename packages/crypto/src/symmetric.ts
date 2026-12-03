@@ -149,7 +149,11 @@ const decryptBytesStream = (
     for await (const chunk of encryptedStream) {
       try {
         if (finalized) throw new StreamDecryptError('Data after encrypted stream final tag')
-        const decryptedChunk = sodium.crypto_secretstream_xchacha20poly1305_pull(state, chunk)
+        const decryptedChunk = sodium.crypto_secretstream_xchacha20poly1305_pull(state, chunk, null)
+        // libsodium returns false when a chunk fails authentication
+        if (decryptedChunk === false) {
+          throw new StreamDecryptError(INVALID_STREAM_DECRYPT_ERROR_MSG)
+        }
 
         switch (decryptedChunk.tag) {
           // all valid encrypted chunks on the stream should end with this tag
@@ -164,10 +168,6 @@ const decryptBytesStream = (
             }
             finalized = true
             break
-          }
-          // if we are missing a tag that means something is wrong with the incoming stream
-          case undefined: {
-            throw new StreamDecryptError(INVALID_STREAM_DECRYPT_ERROR_MSG)
           }
           // any other tag means we've hit an issue
           default: {
