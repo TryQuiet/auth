@@ -1,4 +1,4 @@
-import { getSequence, type Base58 } from '@localfirst/crdx'
+import { getSequence, type Base64 } from '@localfirst/crdx'
 import type { Logger } from '@localfirst/shared'
 import type { InvitationClaim, ProofOfInvitation } from 'invitation/index.js'
 import { isEqual } from 'lodash-es'
@@ -67,7 +67,7 @@ type ValidateInvitationAcceptanceOptions = {
   payload: AcceptInvitationPayload
   proof: ProofOfInvitation
   claim: InvitationClaim
-  expectedTeamId: Base58
+  expectedTeamId: Base64
   logger?: Logger
 }
 

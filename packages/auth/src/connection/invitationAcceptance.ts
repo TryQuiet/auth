@@ -1,5 +1,5 @@
 import type { Keyring, Keyset } from '@localfirst/crdx'
-import { INVITATION_ACCEPTANCE, base58, kem, signatures, type Base58 } from '@localfirst/crypto'
+import { INVITATION_ACCEPTANCE, base64, kem, signatures, type Base64 } from '@localfirst/crypto'
 import { assert } from '@localfirst/shared'
 import type { DeviceWithSecrets, FirstUseDeviceWithSecrets } from 'device/index.js'
 import {
@@ -210,7 +210,7 @@ const registeredSenderKeys = (state: TeamState, id: string): Keyset | undefined 
   }
 }
 
-const acceptanceSender = (sender: AcceptanceSender): { id: string; signatureSecretKey: Base58 } =>
+const acceptanceSender = (sender: AcceptanceSender): { id: string; signatureSecretKey: Base64 } =>
   'serverId' in sender
     ? { id: sender.serverId, signatureSecretKey: sender.identityKeys.signature.secretKey }
     : { id: sender.deviceId, signatureSecretKey: sender.keys.signature.secretKey }
@@ -256,7 +256,7 @@ function assertAcceptInvitationPayload(value: unknown): asserts value is AcceptI
     'Invalid invitation acceptance sender ID'
   )
   protocolAssert(
-    typeof value.signature === 'string' && base58.detect(value.signature),
+    typeof value.signature === 'string' && base64.detect(value.signature),
     'Invalid invitation acceptance signature'
   )
   protocolAssert(
@@ -276,7 +276,7 @@ function assertInvitationAcceptance(value: unknown): asserts value is Invitation
     'Unsupported invitation acceptance'
   )
   protocolAssert(
-    typeof value.invitationId === 'string' && base58.detect(value.invitationId),
+    typeof value.invitationId === 'string' && base64.detect(value.invitationId),
     'Invalid invitation acceptance ID'
   )
   protocolAssert(
@@ -284,15 +284,15 @@ function assertInvitationAcceptance(value: unknown): asserts value is Invitation
     'Invalid invitation acceptance kind'
   )
   protocolAssert(
-    typeof value.claimDigest === 'string' && base58.detect(value.claimDigest),
+    typeof value.claimDigest === 'string' && base64.detect(value.claimDigest),
     'Invalid invitation acceptance claim digest'
   )
   protocolAssert(
-    typeof value.identityNonce === 'string' && base58.detect(value.identityNonce),
+    typeof value.identityNonce === 'string' && base64.detect(value.identityNonce),
     'Invalid invitation acceptance identity nonce'
   )
   protocolAssert(
-    typeof value.inviteeNonce === 'string' && base58.detect(value.inviteeNonce),
+    typeof value.inviteeNonce === 'string' && base64.detect(value.inviteeNonce),
     'Invalid invitation acceptance invitee nonce'
   )
   protocolAssert(

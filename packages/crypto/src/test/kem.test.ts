@@ -7,7 +7,7 @@ import {
   KEM_BOX_CONTEXT,
   KEM_SEED_CONTEXT,
   asymmetric,
-  base58,
+  base64,
   kem,
   keyToBytes,
   stretch,
@@ -74,7 +74,7 @@ describe('kem (X-Wing)', () => {
         )
         const cipher = pack({ kemCiphertext, nonce, message })
 
-        expect(kem.decryptBytes({ cipher, recipientSecretKey: base58.encode(hex(v.sk)) })).toEqual({
+        expect(kem.decryptBytes({ cipher, recipientSecretKey: base64.encode(hex(v.sk)) })).toEqual({
           pizza: 42,
         })
       }
@@ -113,7 +113,7 @@ describe('kem (X-Wing)', () => {
 
     test('a box costs a fixed 1.2 KB on top of its payload', () => {
       const bob = kem.keyPair()
-      const secret = { teamKey: base58.encode(sodium.randombytes_buf(32)) }
+      const secret = { teamKey: base64.encode(sodium.randombytes_buf(32)) }
       const cipher = kem.encryptBytes({ secret, recipientPublicKey: bob.publicKey })
       const overhead = cipher.length - pack(secret).length
 
@@ -220,8 +220,8 @@ describe('kem (X-Wing)', () => {
       const expected = sodium.crypto_kem_xwing_seed_keypair(
         sodium.crypto_generichash(32, KEM_SEED_CONTEXT, stretch(seed))
       )
-      expect(keys.publicKey).toBe(base58.encode(expected.publicKey))
-      expect(keys.secretKey).toBe(base58.encode(expected.privateKey))
+      expect(keys.publicKey).toBe(base64.encode(expected.publicKey))
+      expect(keys.secretKey).toBe(base64.encode(expected.privateKey))
       expect(sodium.to_hex(sodium.crypto_generichash(32, keyToBytes(keys.publicKey)))).toBe(
         SEEDED_PUBLIC_KEY_HASH
       )
@@ -232,7 +232,7 @@ describe('kem (X-Wing)', () => {
       const xwingPublicKey = keyToBytes(kem.keyPair(seed).publicKey)
       const x25519Half = xwingPublicKey.slice(1184)
 
-      expect(base58.encode(x25519Half)).not.toBe(asymmetric.keyPair(seed).publicKey)
+      expect(base64.encode(x25519Half)).not.toBe(asymmetric.keyPair(seed).publicKey)
     })
 
     test('a seeded key pair opens boxes made for its public key', () => {

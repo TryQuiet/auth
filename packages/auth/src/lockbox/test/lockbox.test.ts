@@ -37,7 +37,7 @@ describe('lockbox', () => {
     )
 
     expect(keysetCommitment(keys)).toMatchInlineSnapshot(
-      `"9HnVvKgKfJkosfAz2YttpcAFAffzdZdYhyGMtreuxaag"`
+      `"Mgqu4MEmrK2iblpSxhssB8wgGMq36eSiyxvxhJJCv3Y"`
     )
 
     const other = createKeyset(

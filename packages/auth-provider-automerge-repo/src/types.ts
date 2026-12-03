@@ -69,7 +69,7 @@ export type Invitation = DeviceInvitation | MemberInvitation
 
 export type MemberInvitation = {
   /** Full immutable team root; unlike shareId, this value is security-sensitive and untruncated. */
-  expectedTeamId: Auth.Base58
+  expectedTeamId: Auth.Base64
   shareId: ShareId
   invitationSeed: string
 }
@@ -110,7 +110,7 @@ export type EncryptedMessage = {
   senderId: PeerId
   targetId: PeerId
   shareId: ShareId
-  encryptedMessage: Auth.Base58
+  encryptedMessage: Auth.Base64
 }
 
 export const isEncryptedMessage = (
@@ -171,7 +171,7 @@ export type AuthProviderEvents = {
 
 export type JoinMessage = Message & {
   type: 'join-shares'
-  shareIdHashes: Auth.Base58[]
+  shareIdHashes: Auth.Base64[]
 }
 
 export const isJoinMessage = (message: Message): message is JoinMessage =>

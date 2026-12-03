@@ -1,5 +1,5 @@
-import { base58 } from '@localfirst/crypto'
-import type { Base58, Hash, Keyring, SyncMessage as SyncPayload } from '@localfirst/crdx'
+import { base64 } from '@localfirst/crypto'
+import type { Base64, Hash, Keyring, SyncMessage as SyncPayload } from '@localfirst/crdx'
 import type { Challenge, IdentityClaim } from 'connection/types.js'
 import type { InvitationKind } from 'invitation/index.js'
 import type { ErrorMessage, LocalErrorMessage } from './errors.js'
@@ -24,7 +24,7 @@ export type ReadyMessage = {
      * A nonce chosen by the peer asking for our identity. An invitee binds its invitation proof to
      * this exact challenge, so the proof can't be built until the request has arrived.
      */
-    identityNonce: Base58
+    identityNonce: Base64
   }
 }
 
@@ -56,7 +56,7 @@ export const isReadyMessage = (message: unknown): message is ReadyMessage => {
   return (
     protocolVersion === CONNECTION_PROTOCOL_VERSION &&
     typeof identityNonce === 'string' &&
-    base58.detect(identityNonce)
+    base64.detect(identityNonce)
   )
 }
 
@@ -92,7 +92,7 @@ export type ProveIdentityMessage = {
   type: 'PROVE_IDENTITY'
   payload: {
     challenge: Challenge
-    proof: Base58 // This is a signature
+    proof: Base64 // This is a signature
   }
 }
 
@@ -116,11 +116,11 @@ export type AcceptInvitationMessage = {
 export type InvitationAcceptanceEnvelope = {
   domain: 'localfirst-auth/invitation-acceptance'
   version: typeof CONNECTION_PROTOCOL_VERSION
-  invitationId: Base58
+  invitationId: Base64
   invitationKind: InvitationKind
-  claimDigest: Base58
-  identityNonce: Base58
-  inviteeNonce: Base58
+  claimDigest: Base64
+  identityNonce: Base64
+  inviteeNonce: Base64
   acceptorDeviceId: string
   serializedGraph: Uint8Array
   teamKeyring: Keyring
@@ -133,7 +133,7 @@ export type AcceptInvitationPayload = {
   /** The acceptance envelope, encrypted with `kem` to the invitation's encryption key */
   encryptedAcceptance: Uint8Array
   /** The sending device's (or server's) signature over the version, its id and `encryptedAcceptance` */
-  signature: Base58
+  signature: Base64
 }
 // Synchronization
 

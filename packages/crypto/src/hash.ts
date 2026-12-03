@@ -1,6 +1,6 @@
 import sodium from 'libsodium-wrappers-sumo'
 import { type Payload } from './types.js'
-import { base58, keyToBytes } from './util/index.js'
+import { base64, keyToBytes } from './util/index.js'
 import { pack } from 'msgpackr'
 
 /** Computes a fixed-length fingerprint for an arbitrary long message. */
@@ -11,7 +11,7 @@ export const hash = (
   /** The data to hash. */
   payload: Payload
 ) => {
-  return base58.encode(hashBytes(seed, payload))
+  return base64.encode(hashBytes(seed, payload))
 }
 
 export const hashBytes = (

@@ -2,8 +2,8 @@ import sodium from 'libsodium-wrappers-sumo'
 import { pack, unpack } from 'msgpackr'
 import { isValidKemKeypair } from './keypairValidation.js'
 import { stretch } from './stretch.js'
-import { DecryptError, type Base58, type Payload } from './types.js'
-import { base58, keyToBytes, keypairToBase58 } from './util/index.js'
+import { DecryptError, type Base64, type Payload } from './types.js'
+import { base64, keyToBytes, keypairToBase64 } from './util/index.js'
 
 /**
  * Post-quantum public-key encryption: an X-Wing KEM (ML-KEM-768 combined with X25519) followed by
@@ -40,7 +40,7 @@ export type KemCipher = {
 }
 
 /**
- * @returns An X-Wing key pair, encoded as base58 strings. The public key is 1,216 bytes and the
+ * @returns An X-Wing key pair, encoded as base64url strings. The public key is 1,216 bytes and the
  * secret key 32 bytes. X-Wing keys can only be used with `kem.encrypt` and `kem.decrypt`; they
  * cannot be used with `asymmetric` or `signatures`, and vice versa.
  */
@@ -48,7 +48,7 @@ const keyPair = (
   /** (optional) If provided, the key pair is derived from this seed. As with `asymmetric.keyPair`, an empty seed gives a random key pair. */
   seed?: string
 ) => {
-  if (!seed) return keypairToBase58(sodium.crypto_kem_xwing_keypair())
+  if (!seed) return keypairToBase64(sodium.crypto_kem_xwing_keypair())
 
   const xwingSeed = sodium.crypto_generichash(
     sodium.crypto_kem_xwing_SEEDBYTES,
@@ -57,7 +57,7 @@ const keyPair = (
   )
   const keypair = sodium.crypto_kem_xwing_seed_keypair(xwingSeed)
   sodium.memzero(xwingSeed)
-  return keypairToBase58(keypair)
+  return keypairToBase64(keypair)
 }
 
 /** The XChaCha20-Poly1305 key for a box, derived from its X-Wing shared secret. */
@@ -83,7 +83,7 @@ const encryptBytes = ({
   /** The plaintext to encrypt */
   secret: Payload
   /** The recipient's X-Wing public key */
-  recipientPublicKey: Base58
+  recipientPublicKey: Base64
 }): Uint8Array => {
   const { ciphertext: kemCiphertext, sharedSecret } = sodium.crypto_kem_xwing_enc(
     keyToBytes(recipientPublicKey)
@@ -115,7 +115,7 @@ const decryptBytes = ({
   /** The box, encoded in msgpack format */
   cipher: Uint8Array
   /** The recipient's X-Wing secret key */
-  recipientSecretKey: Base58
+  recipientSecretKey: Base64
 }): Payload => {
   const { kemCiphertext, nonce, message } = unpackCipher(cipher)
 
@@ -142,11 +142,11 @@ const decryptBytes = ({
 
 /**
  * Encrypts a string or object to an X-Wing public key.
- * @returns The box, encoded in msgpack format as a base58 string
+ * @returns The box, encoded in msgpack format as a base64url string
  * @see kem.decrypt
  */
-const encrypt = (args: { secret: Payload; recipientPublicKey: Base58 }): Base58 =>
-  base58.encode(encryptBytes(args))
+const encrypt = (args: { secret: Payload; recipientPublicKey: Base64 }): Base64 =>
+  base64.encode(encryptBytes(args))
 
 /**
  * Opens a box made by `kem.encrypt`.
@@ -157,10 +157,10 @@ const decrypt = ({
   cipher,
   recipientSecretKey,
 }: {
-  /** The box, encoded in msgpack format as a base58 string */
-  cipher: Base58
+  /** The box, encoded in msgpack format as a base64url string */
+  cipher: Base64
   /** The recipient's X-Wing secret key */
-  recipientSecretKey: Base58
+  recipientSecretKey: Base64
 }): Payload => decryptBytes({ cipher: keyToBytes(cipher), recipientSecretKey })
 
 const unpackCipher = (cipher: Uint8Array): KemCipher => {

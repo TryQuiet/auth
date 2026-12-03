@@ -1,7 +1,7 @@
 import { pack } from 'msgpackr'
 import { describe, expect, it } from 'vitest'
 import { hash, hashBytes } from '../index.js'
-import { base58, keyToBytes } from '../util/index.js'
+import { base64, keyToBytes } from '../util/index.js'
 
 describe('crypto', () => {
   describe('hashBytes', () => {
@@ -14,8 +14,8 @@ describe('crypto', () => {
 
     it('(bytes) results are deterministic', () => {
       const h = hashBytes('TEST_HASH_PURPOSE', payload)
-      const encoded = base58.encode(h)
-      expect(encoded).toMatchInlineSnapshot('"XHgALgKKPhbnBZ81hJx4aszEU5uoF8hg4m8TidP2F1E"')
+      const encoded = base64.encode(h)
+      expect(encoded).toMatchInlineSnapshot(`"B8JHao90AD9zZvc058CnfJMYvqE9i2vTFOF6f8cBUE0"`)
     })
 
     it('(bytes) gives different results with different seeds', () => {
@@ -35,7 +35,7 @@ describe('crypto', () => {
 
     it('results are deterministic', () => {
       const h = hash(payload, 'TEST_HASH_PURPOSE')
-      expect(h).toMatchInlineSnapshot('"14rA39xtqMBQjd3oGekYjaiqK8qsdfQqSF69zdThvVz4"')
+      expect(h).toMatchInlineSnapshot(`"APxStYFQrFe-jQgtOcfbPFaHVrmt4Y_Rr4fCHF8ERWU"`)
     })
 
     it('gives different results with different seeds', () => {

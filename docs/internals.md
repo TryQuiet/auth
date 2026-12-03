@@ -52,7 +52,7 @@ const lockbox = {
     type: 'USER',
     name: 'alice',
     generation: 0,
-    keyId: 'x9nX0sBPlbUugyai9BR0A5vuZgMCekWodDpbtty9CrK7', // hash of Alice's encryption public key
+    keyId: 'x9nX0sBPlbUugyai9BR0A5vuZgMCekWodDpbtty9CrK', // hash of Alice's encryption public key
   },
 
   // information about the contents of the lockbox
@@ -60,17 +60,17 @@ const lockbox = {
     type: 'ROLE',
     name: 'admin',
     generation: 0,
-    keyId: 'BmY3ZojiKMQavrPaGc3dp7N1E0nlw6ZtBvqAN4rOIXcW',
+    keyId: 'BmY3ZojiKMQavrPaGc3dp7N1E0nlw6ZtBvqAN4rOIXc',
     version: 2,
-    commitment: '9HnVvKgKfJkosfAz2YttpcAFAffzdZdYhyGMtreuxaag', // commits to the whole keyset
+    commitment: 'Mgqu4MEmrK2iblpSxhssB8wgGMq36eSiyxvxhJJCv3Y', // commits to the whole keyset
   },
 
   // the encrypted keyset
-  encryptedPayload: 'BxAOzkrxpu2vwL+j98X9VDkcKqDoDQUNM2dJ9dXDsr...2wKeaT0T5wi0JVGh2lbW2VG5==',
+  encryptedPayload: new Uint8Array([131, 173, 107 /* ... */]), // a kem box, in msgpack
 }
 ```
 
-The lockbox contents are encrypted with an X-Wing box: a fresh encapsulation to the recipient's public
+Keys, ids and hashes are base64url strings. The lockbox contents are encrypted with an X-Wing box: a fresh encapsulation to the recipient's public
 key gives a one-time key, and the payload is encrypted with it. A box doesn't name its sender. Keys
 are named by `keyId`, a hash of the encryption public key, because an X-Wing public key is 1,216
 bytes; so a lockbox can only be made by someone who has the recipient's public keys.

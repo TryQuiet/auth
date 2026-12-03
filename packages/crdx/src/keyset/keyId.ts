@@ -1,8 +1,8 @@
-import { hash, type Base58 } from '@localfirst/crypto'
+import { hash, type Base64 } from '@localfirst/crypto'
 import { HashPurpose } from 'constants.js'
 import type { Keyset, KeysetWithSecrets } from './types.js'
 
-const ids = new Map<string, Base58>()
+const ids = new Map<string, Base64>()
 
 /**
  * The name a keyset goes by in links, lockboxes and keyrings: a 32-byte hash of its encryption
@@ -12,7 +12,7 @@ const ids = new Map<string, Base58>()
 export const keyId = (
   /** A keyset, a public keyset, or an encryption public key */
   keys: KeysetWithSecrets | Keyset | string
-): Base58 => {
+): Base64 => {
   const publicKey =
     typeof keys === 'string'
       ? keys

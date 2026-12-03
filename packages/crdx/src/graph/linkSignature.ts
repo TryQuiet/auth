@@ -1,5 +1,5 @@
 import { signatures, LINK_AUTHORSHIP } from '@localfirst/crypto'
-import type { Base58, Hash } from 'util/types.js'
+import type { Base64, Hash } from 'util/types.js'
 import { getLinkValidationOwner } from './validationOwner.js'
 
 /**
@@ -20,10 +20,10 @@ export const verifyLinkSignature = ({
   hash: Hash
 
   /** The signature carried on the link. */
-  signature: Base58 | undefined
+  signature: Base64 | undefined
 
   /** The public signature key registered for the link's claimed signer. */
-  publicKey: Base58 | undefined
+  publicKey: Base64 | undefined
 
   /** Owned graph link keeping a reusable cryptographic fact alive across replay. */
   owner?: { hash: Hash }
@@ -52,12 +52,12 @@ export const verifyLinkSignature = ({
     if (valid && cacheable) remember(owner, { hash, signature, publicKey })
     return valid
   } catch {
-    // malformed base58 in either the signature or the key throws rather than returning false
+    // malformed base64 in either the signature or the key throws rather than returning false
     return false
   }
 }
 
-type SignatureFact = { hash: Hash; signature: Base58; publicKey: Base58 }
+type SignatureFact = { hash: Hash; signature: Base64; publicKey: Base64 }
 const validated = new WeakMap<{ hash: Hash }, SignatureFact>()
 // Index the shared fact, not its latest (possibly temporary) owner. Any live graph owner keeps
 // its fact available; once all owners are gone this bounded weak index cannot retain it.

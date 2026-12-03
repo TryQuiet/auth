@@ -1,4 +1,4 @@
-import { Base58, SignedEnvelope } from "@localfirst/auth"
+import { Base64, SignedEnvelope } from "@localfirst/auth"
 
 export enum EncryptionScopeType {
   ROLE = 'ROLE',
@@ -13,7 +13,7 @@ export type EncryptionScope = {
 }
 
 export type EncryptedPayload = { 
-  contents: Base58, 
+  contents: Base64, 
   scope: EncryptionScope & {
     generation: number
   }

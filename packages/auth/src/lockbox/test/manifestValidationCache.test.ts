@@ -1,5 +1,5 @@
 import { createKeyset } from '@localfirst/crdx'
-import { base58 } from '@localfirst/crypto'
+import { base64 } from '@localfirst/crypto'
 import { create, isKeyManifest } from 'lockbox/index.js'
 import { snapshotLockbox, snapshotLockboxes } from 'lockbox/snapshot.js'
 import { lockboxesInScope } from 'team/selectors/lockboxesInScope.js'
@@ -20,7 +20,7 @@ describe('owned manifest structural validation', () => {
       createKeyset({ type: 'DEVICE', name: 'phone' })
     )
     const state = { lockboxes: snapshotLockboxes([member, other]) } as TeamState
-    const decode = vi.spyOn(base58, 'decode')
+    const decode = vi.spyOn(base64, 'decode')
     try {
       for (let i = 0; i < 1000; i++) {
         expect(lockboxesInScope(state, { type: 'ROLE', name: 'member' })).toEqual([
@@ -31,7 +31,7 @@ describe('owned manifest structural validation', () => {
         ])
         expect(lockboxesInScope(state, { type: 'ROLE', name: 'unknown' })).toEqual([])
       }
-      // Two manifests, each with two base58 fields (key id and commitment)
+      // Two manifests, each with two base64url fields (key id and commitment)
       expect(decode).toHaveBeenCalledTimes(4)
     } finally {
       decode.mockRestore()
@@ -69,7 +69,7 @@ describe('owned manifest structural validation', () => {
 
   it('does not extend cache eligibility to arbitrary frozen clones', () => {
     const manifest = Object.freeze({ ...box().contents })
-    const decode = vi.spyOn(base58, 'decode')
+    const decode = vi.spyOn(base64, 'decode')
     try {
       expect(isKeyManifest(manifest)).toBe(true)
       expect(isKeyManifest(manifest)).toBe(true)

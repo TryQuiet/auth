@@ -1,7 +1,7 @@
 import { verifyGraphProof } from './verifiedGraphProof.js'
 import { type TeamLink } from '../team/types.js'
 import { redactKeys } from '@localfirst/crdx'
-import { signatures, DEVICE_POSSESSION, type Base58, type Payload } from '@localfirst/crypto'
+import { signatures, DEVICE_POSSESSION, type Base64, type Payload } from '@localfirst/crypto'
 import { assert } from '@localfirst/shared'
 import type { DeviceWithSecrets, FirstUseDeviceWithSecrets } from 'device/index.js'
 import { VALID, type ValidationResult } from 'util/index.js'
@@ -15,7 +15,7 @@ export const POSSESSION_PROOF_DOMAIN = 'localfirst-auth/possession-proof' as con
  * Returns the canonical, domain-separated payload signed by a possession proof: the invitation the
  * device is being admitted under, plus the exact identity being registered.
  */
-export const possessionProofPayload = (invitationId: Base58, claim: InvitationClaim): Payload =>
+export const possessionProofPayload = (invitationId: Base64, claim: InvitationClaim): Payload =>
   [POSSESSION_PROOF_DOMAIN, invitationId, identityClaimPayload(claim)] as Payload
 
 /**
@@ -32,11 +32,11 @@ export const createPossessionProof = ({
   claim,
   device,
 }: {
-  invitationId: Base58
+  invitationId: Base64
   claim: InvitationClaim
   /** The device being registered, with its secret keys. */
   device: DeviceWithSecrets | FirstUseDeviceWithSecrets
-}): Base58 => {
+}): Base64 => {
   assert(
     device.deviceId === claim.device.deviceId &&
       redactKeys(device.keys).signature === claim.device.keys.signature,
@@ -63,9 +63,9 @@ export const validatePossessionProof = ({
   proof,
   owner,
 }: {
-  invitationId: Base58
+  invitationId: Base64
   claim: InvitationClaim
-  proof: Base58
+  proof: Base64
   owner?: TeamLink
 }): ValidationResult => {
   const claimValidation = validateClaim(claim)

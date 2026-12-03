@@ -1,4 +1,4 @@
-import { type Base58, type Keyset, type UnixTimestamp } from '@localfirst/crdx'
+import { type Base64, type Keyset, type UnixTimestamp } from '@localfirst/crdx'
 import type { Device, FirstUseDevice } from 'device/index.js'
 
 /** Whether an invitation admits a new member or a new device for an existing member. */
@@ -10,20 +10,20 @@ export type InvitationKind = 'member' | 'device'
  * */
 export type Invitation = {
   /** Public, unique identifier for the invitation */
-  id: Base58
+  id: Base64
 
   /** The public signing key derived from the secret invitation key */
-  publicKey: Base58
+  publicKey: Base64
 
   /** The X-Wing public key derived from the same secret invitation seed. Acceptance payloads are
    * encrypted to this key, so only an invitee holding the seed can read the team graph and
    * keyring. */
-  encryptionPublicKey: Base58
+  encryptionPublicKey: Base64
 
   /** `keyId` of the keys for invitation-bound role grants. These are domain-separated from the
    * keys used for the acceptance handshake, so a relay can carry both ciphertexts without gaining
    * either decryption key. Invitations without role grants don't contain this field. */
-  roleGrantKeyId?: Base58
+  roleGrantKeyId?: Base64
 
   /** Self-assignable roles whose existing keys are delivered by this member invitation. The
    * corresponding ciphertexts live on the admin-authored INVITE_MEMBER action. */
@@ -83,15 +83,15 @@ export type InvitationClaim = MemberInvitationClaim | DeviceInvitationClaim
  * */
 export type ProofOfInvitation = {
   /** Public, unique identifier for the invitation */
-  id: Base58
+  id: Base64
 
   /** Identity challenge chosen by the peer accepting the invitation */
-  identityNonce: Base58
+  identityNonce: Base64
 
   /** Nonce chosen by the invitee */
-  inviteeNonce: Base58
+  inviteeNonce: Base64
 
   /** Signature over `invitationProofPayload`, using the signing key derived from the secret
    * invitation seed */
-  signature: Base58
+  signature: Base64
 }

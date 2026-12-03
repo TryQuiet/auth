@@ -1,5 +1,5 @@
 ﻿import type { KeysetWithSecrets } from 'keyset/types.js'
-import type { Base58, Hash, Optional, UnixTimestamp } from 'util/types.js'
+import type { Base64, Hash, Optional, UnixTimestamp } from 'util/types.js'
 
 /**
  * A hash graph is an acyclic directed graph of links. Each link is **encrypted with the graph's
@@ -106,7 +106,7 @@ export type EncryptedLink = {
    * public key a `SignerInfo` resolves to, and whether that signer was allowed to author this
    * action, is the application's job.
    */
-  signature: Base58
+  signature: Base64
 
   /**
    * The keys used to decrypt a graph can be rotated at any time. We include the `keyId` of the
@@ -114,7 +114,7 @@ export type EncryptedLink = {
    * which generation of keys to use when decrypting. It is not authenticated: a wrong value only
    * picks a key that fails to decrypt.
    */
-  keyId: Base58
+  keyId: Base64
 }
 
 /** A link consists of a body, as well as a hash calculated from the body. */
@@ -123,7 +123,7 @@ export type Link<A extends Action, C> = {
   hash: Hash
 
   /** The signer's signature over `hash`, carried over from the `EncryptedLink` this was decrypted from */
-  signature: Base58
+  signature: Base64
 
   /** The part of the link that is encrypted */
   body: LinkBody<A, C>

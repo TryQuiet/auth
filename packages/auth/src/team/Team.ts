@@ -21,7 +21,7 @@ import {
   keyId,
   redactKeys,
 } from '@localfirst/crdx'
-import { randomKey, signatures, symmetric, type Base58, TEAM_MESSAGE } from '@localfirst/crypto'
+import { randomKey, signatures, symmetric, type Base64, TEAM_MESSAGE } from '@localfirst/crypto'
 import { assert, Logger } from '@localfirst/shared'
 import * as identity from 'connection/identity.js'
 import { type Challenge } from 'connection/types.js'
@@ -196,7 +196,7 @@ export class Team extends EventEmitter<TeamEvents> {
 
   /** We use the hash of the graph's root as a unique ID for the team. */
   public get id() {
-    return this.graph.root as Base58
+    return this.graph.root as Base64
   }
 
   /** Returns this team's user-facing name. */
@@ -596,7 +596,7 @@ export class Team extends EventEmitter<TeamEvents> {
    * A peer authenticates as the signer it authors links with: a device with its device keys, or a
    * server with its immutable identity keys.
    */
-  public verifyIdentityProof = (challenge: Challenge, proof: Base58) => {
+  public verifyIdentityProof = (challenge: Challenge, proof: Base64) => {
     const { type, name: id } = challenge
     const keys =
       type === DEVICE
@@ -782,12 +782,12 @@ export class Team extends EventEmitter<TeamEvents> {
   }
 
   /** Returns true if the invitation has ever existed in this team (even if it's been used or revoked) */
-  public hasInvitation(id: Base58): boolean {
+  public hasInvitation(id: Base64): boolean {
     return select.hasInvitation(this.state, id)
   }
 
   /** Gets the invitation corresponding to the given id. If it does not exist, throws an error. */
-  public getInvitation = (id: Base58) => select.getInvitation(this.state, id)
+  public getInvitation = (id: Base64) => select.getInvitation(this.state, id)
 
   /**
    * Checks an invitation role grant using only its public lockbox manifests.
@@ -795,7 +795,7 @@ export class Team extends EventEmitter<TeamEvents> {
    * This lets a server reject a stale or incomplete grant before admitting an identity, without
    * learning the role keys. The invitee still authenticates and opens every ciphertext later.
    */
-  public hasCurrentInvitationRoleGrant = (invitationId: Base58, roleName: string): boolean => {
+  public hasCurrentInvitationRoleGrant = (invitationId: Base64, roleName: string): boolean => {
     if (
       roleName === ADMIN ||
       !this.hasRole(roleName) ||
@@ -848,7 +848,7 @@ export class Team extends EventEmitter<TeamEvents> {
   public validateInvitation = (
     proof: ProofOfInvitation,
     claim: InvitationClaim,
-    possessionProof: Base58
+    possessionProof: Base64
   ) => {
     const { id } = proof
     if (!this.hasInvitation(id)) return invitations.fail("This invitation code doesn't match.")
@@ -882,7 +882,7 @@ export class Team extends EventEmitter<TeamEvents> {
   public admitMember = (
     proof: ProofOfInvitation,
     claim: invitations.MemberInvitationClaim,
-    possessionProof: Base58
+    possessionProof: Base64
   ) => {
     const validation = this.validateInvitation(proof, claim, possessionProof)
     if (!validation.isValid) throw validation.error
@@ -916,7 +916,7 @@ export class Team extends EventEmitter<TeamEvents> {
   public admitDevice = (
     proof: ProofOfInvitation,
     claim: invitations.DeviceInvitationClaim,
-    possessionProof: Base58
+    possessionProof: Base64
   ) => {
     const validation = this.validateInvitation(proof, claim, possessionProof)
     if (!validation.isValid) throw validation.error

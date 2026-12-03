@@ -1,12 +1,12 @@
 import sodium from 'libsodium-wrappers-sumo'
 import { pack } from 'msgpackr'
 import { stretch } from './stretch.js'
-import { type Base58, type Payload, type SignedMessage } from './types.js'
-import { base58, keypairToBase58, keyToBytes } from './util/index.js'
+import { type Base64, type Payload, type SignedMessage } from './types.js'
+import { base64, keypairToBase64, keyToBytes } from './util/index.js'
 import { isValidSignatureKeypair } from './keypairValidation.js'
 
 /**
- * @returns A key pair consisting of a public key and a secret key, encoded as base58 strings, to
+ * @returns A key pair consisting of a public key and a secret key, encoded as base64url strings, to
  * use for signing and verifying messages. (Note that signature keys cannot be used for asymmetric
  * encryption, and vice versa.)
  */
@@ -14,7 +14,7 @@ const keyPair = (seed?: string) => {
   const keypair = seed
     ? sodium.crypto_sign_seed_keypair(stretch(seed))
     : sodium.crypto_sign_keypair()
-  return keypairToBase58(keypair)
+  return keypairToBase64(keypair)
 }
 
 /**
@@ -35,17 +35,17 @@ const packWithContext = (payload: Payload, context: string): Uint8Array => {
 
 /**
  * @param payload The message to sign
- * @param secretKey The signer's secret key, encoded as a base58 string
+ * @param secretKey The signer's secret key, encoded as a base64url string
  * @param context A domain-separation tag identifying the purpose of this signature (see
  *   `./domains.js`). Signing and verifying must use the same context; this prevents a signature
  *   made for one purpose from being replayed as valid for another (cross-context forgery).
- * @returns A signature, encoded as a base58 string
+ * @returns A signature, encoded as a base64url string
  */
-const sign = (payload: Payload, secretKey: Base58, context: string) => {
+const sign = (payload: Payload, secretKey: Base64, context: string) => {
   const payloadBytes = packWithContext(payload, context)
   const secretKeyBytes = keyToBytes(secretKey)
   const signatureBytes = sodium.crypto_sign_detached(payloadBytes, secretKeyBytes)
-  return base58.encode(signatureBytes)
+  return base64.encode(signatureBytes)
 }
 
 /**

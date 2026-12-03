@@ -1,5 +1,5 @@
 import { redactKeys, type KeysetWithSecrets } from '@localfirst/crdx'
-import { hash, type Base58, type Payload } from '@localfirst/crypto'
+import { hash, type Base64, type Payload } from '@localfirst/crypto'
 import { KEY_MANIFEST_VERSION } from 'lockbox/types.js'
 import { assertValidKeyset } from 'lockbox/validateKeyset.js'
 
@@ -11,7 +11,7 @@ export const SYMMETRIC_KEY_COMMITMENT_DOMAIN = 'localfirst-auth/symmetric-key-co
  * symmetric secret. The nested, domain-separated hash makes the symmetric component safe to place
  * alongside the public fields in the outer commitment.
  */
-export const keysetCommitment = (keys: KeysetWithSecrets): Base58 => {
+export const keysetCommitment = (keys: KeysetWithSecrets): Base64 => {
   assertValidKeyset(keys)
   const publicKeys = redactKeys(keys)
   const symmetricCommitment = hash(SYMMETRIC_KEY_COMMITMENT_DOMAIN, keys.secretKey)

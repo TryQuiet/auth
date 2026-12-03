@@ -1,5 +1,5 @@
 import {
-  type Base58,
+  type Base64,
   type KeyScope,
   type KeysetWithSecrets,
   type Keyset,
@@ -30,12 +30,12 @@ export const identityProofPayload = (challenge: Challenge): Payload =>
     challenge.timestamp,
   ] as Payload
 
-export const prove = (challenge: Challenge, keys: KeysetWithSecrets): Base58 =>
+export const prove = (challenge: Challenge, keys: KeysetWithSecrets): Base64 =>
   signatures.sign(identityProofPayload(challenge), keys.signature.secretKey, IDENTITY_CHALLENGE)
 
 export const verify = (
   challenge: Challenge,
-  signature: Base58,
+  signature: Base64,
   publicKeys: Keyset
 ): ValidationResult => {
   const details = { challenge, signature }

@@ -1,12 +1,12 @@
 import sodium from 'libsodium-wrappers-sumo'
 import { pack, unpack } from 'msgpackr'
 import { stretch } from './stretch.js'
-import type { Base58, Cipher, Payload } from './types.js'
-import { base58, keyToBytes, keypairToBase58 } from './util/index.js'
+import type { Base64, Cipher, Payload } from './types.js'
+import { base64, keyToBytes, keypairToBase64 } from './util/index.js'
 import { isValidEncryptionKeypair } from './keypairValidation.js'
 
 /**
- * @returns A key pair consisting of a public key and a secret key, encoded as base58 strings, to
+ * @returns A key pair consisting of a public key and a secret key, encoded as base64url strings, to
  * use for asymmetric encryption and decryption. (Note that asymmetric encryption keys cannot be
  * used for signatures, and vice versa.)
  */
@@ -15,7 +15,7 @@ const keyPair = (
   seed?: string
 ) => {
   const keypair = seed ? sodium.crypto_box_seed_keypair(stretch(seed)) : sodium.crypto_box_keypair()
-  return keypairToBase58(keypair)
+  return keypairToBase64(keypair)
 }
 
 const encryptBytes = ({
@@ -26,9 +26,9 @@ const encryptBytes = ({
   /** The plaintext to encrypt */
   secret: Payload
   /** The public key of the intended recipient */
-  recipientPublicKey: Base58
+  recipientPublicKey: Base64
   /** The secret key of the sender (optional). If not provided, an ephemeral keypair will be generated, and the public key included as metadata. */
-  senderSecretKey?: Base58
+  senderSecretKey?: Base64
 }): Uint8Array => {
   const secretBytes = pack(secret)
   const nonce = sodium.randombytes_buf(sodium.crypto_box_NONCEBYTES)
@@ -63,11 +63,11 @@ const decryptBytes = ({
   /** The encrypted data, encoded in msgpack format */
   cipher: Uint8Array
   /** The public key of the sender (optional). If not provided, an ephemeral public key is assumed to be included in the cipher metadata. */
-  senderPublicKey?: Base58
+  senderPublicKey?: Base64
   /** The secret key of the recipient */
-  recipientSecretKey: Base58
+  recipientSecretKey: Base64
 }): Payload => {
-  const unpackedCipher = unpack(cipher) as Cipher & { senderPublicKey?: Base58 }
+  const unpackedCipher = unpack(cipher) as Cipher & { senderPublicKey?: Base64 }
   const { nonce, message } = unpackedCipher
 
   // If sender public key is not included, assume an ephemeral public key is included in metadata
@@ -84,7 +84,7 @@ const decryptBytes = ({
 
 /**
  * Asymmetrically encrypts a string or object.
- * @returns The encrypted data, encoded in msgpack format as a base58 string
+ * @returns The encrypted data, encoded in msgpack format as a base64url string
  * @see asymmetric.decrypt
  */
 const encrypt = ({
@@ -95,12 +95,12 @@ const encrypt = ({
   /** The plaintext to encrypt */
   secret: Payload
   /** The public key of the intended recipient */
-  recipientPublicKey: Base58
+  recipientPublicKey: Base64
   /** The secret key of the sender (optional). If not provided, an ephemeral keypair will be generated, and the public key included as metadata. */
-  senderSecretKey?: Base58
-}): Base58 => {
+  senderSecretKey?: Base64
+}): Base64 => {
   const cipherBytes = encryptBytes({ secret, recipientPublicKey, senderSecretKey })
-  return base58.encode(cipherBytes)
+  return base64.encode(cipherBytes)
 }
 
 /**
@@ -113,12 +113,12 @@ const decrypt = ({
   recipientSecretKey,
   senderPublicKey,
 }: {
-  /** The encrypted data, encoded in msgpack format as a base58 string */
-  cipher: Base58
+  /** The encrypted data, encoded in msgpack format as a base64url string */
+  cipher: Base64
   /** The public key of the sender (optional). If not provided, an ephemeral public key is assumed to be included in the cipher metadata. */
-  senderPublicKey?: Base58
+  senderPublicKey?: Base64
   /** The secret key of the recipient */
-  recipientSecretKey: Base58
+  recipientSecretKey: Base64
 }): Payload => {
   const cipherBytes = keyToBytes(cipher)
   return decryptBytes({ cipher: cipherBytes, recipientSecretKey, senderPublicKey })

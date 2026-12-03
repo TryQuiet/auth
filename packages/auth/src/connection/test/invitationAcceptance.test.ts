@@ -1,5 +1,5 @@
 import type { Keyring } from '@localfirst/crdx'
-import { hash, kem, randomKey, signatures, type Base58 } from '@localfirst/crypto'
+import { hash, kem, randomKey, signatures, type Base64 } from '@localfirst/crypto'
 import { assert, eventPromise } from '@localfirst/shared'
 import type { ConnectionMessage } from 'connection/message.js'
 import type { InviteeIdentityClaim, InviteeMemberContext } from 'connection/types.js'
@@ -84,13 +84,13 @@ describe('invitation acceptance wire format', () => {
     expect(() =>
       openExpectedAcceptance({
         ...fixture,
-        proof: { ...fixture.proof, identityNonce: randomKey() as Base58 },
+        proof: { ...fixture.proof, identityNonce: randomKey() as Base64 },
       })
     ).toThrow()
     expect(() =>
       openExpectedAcceptance({
         ...fixture,
-        proof: { ...fixture.proof, inviteeNonce: randomKey() as Base58 },
+        proof: { ...fixture.proof, inviteeNonce: randomKey() as Base64 },
       })
     ).toThrow()
   })
@@ -170,8 +170,8 @@ describe('invitation acceptance wire format', () => {
     const laterHandshakeProof = generateProof({
       seed: fixture.invitationSeed,
       claim: fixture.claim,
-      identityNonce: randomKey() as Base58,
-      inviteeNonce: randomKey() as Base58,
+      identityNonce: randomKey() as Base64,
+      inviteeNonce: randomKey() as Base64,
     })
     expect(() => openExpectedAcceptance({ ...fixture, proof: laterHandshakeProof })).toThrow()
   })
@@ -362,7 +362,7 @@ const senderIsActive = (
   try {
     return signatures.verify({
       payload: [payload.version, payload.senderDeviceId, payload.encryptedAcceptance],
-      signature: payload.signature as Base58,
+      signature: payload.signature as Base64,
       publicKey: select.device(state, payload.senderDeviceId).keys.signature,
       context: ACCEPTANCE_SIGNATURE_CONTEXT,
     })

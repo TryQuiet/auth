@@ -3,7 +3,7 @@
 import chalk from 'chalk';
 import { confirm, input } from '@inquirer/prompts';
 import clipboard from 'clipboardy';
-import type { Base58 } from '@localfirst/auth'
+import type { Base64 } from '@localfirst/auth'
 
 import { SigChain } from '../auth/chain.js';
 import { LocalStorage, Networking } from '../network.js';
@@ -99,7 +99,7 @@ const teamAdd = async (storage: LocalStorage, existingPeer?: Networking): Promis
       user: prospectiveUser.context.user,
       device: prospectiveUser.context.device,
       invitationSeed,
-      expectedTeamId: expectedTeamId as Base58
+      expectedTeamId: expectedTeamId as Base64
     })
   }
 

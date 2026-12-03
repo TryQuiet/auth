@@ -8,12 +8,12 @@ import {
   INVALID_TAG_DECRYPT_ERROR_MSG,
   StreamDecryptError,
   StreamEncryptError,
-  type Base58,
+  type Base64,
   type Cipher,
   type Password,
   type Payload,
 } from './types.js'
-import { base58, keyToBytes } from './util/index.js'
+import { base64, keyToBytes } from './util/index.js'
 
 /**
  * Symmetrically encrypts a byte array and calculate a hash of the nonce and authentication
@@ -194,16 +194,16 @@ const decryptBytesStream = (
 
 /**
  * Symmetrically encrypts a string or object. Returns the encrypted data, encoded in msgpack format
- * as a base58 string.
+ * as a base64url string.
  */
 const encrypt = (
   /** The plaintext or object to encrypt */
   payload: Payload,
   /** The password used to encrypt */
   password: Password
-): Base58 => {
+): Base64 => {
   const cipherBytes = encryptBytes(payload, password)
-  const cipher = base58.encode(cipherBytes)
+  const cipher = base64.encode(cipherBytes)
   return cipher
 }
 
@@ -211,8 +211,8 @@ const encrypt = (
  * Symmetrically decrypts a message encrypted by `symmetric.encrypt`.
  */
 const decrypt = (
-  /** The encrypted data in msgpack format, base58-encoded */
-  cipher: Base58,
+  /** The encrypted data in msgpack format, base64url-encoded */
+  cipher: Base64,
   /** The password used to encrypt */
   password: Password
 ): Payload => {

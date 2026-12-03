@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   asymmetric,
   base58,
-  isBase58KeyOfLength,
+  isBase64KeyOfLength,
   isValidEncryptionKeypair,
   isValidKemKeypair,
   isValidSignatureKeypair,
@@ -56,12 +56,12 @@ describe('keypair validation', () => {
     ).toBe(false)
   })
 
-  it('checks decoded byte length rather than Base58 character count', () => {
+  it('checks decoded byte length rather than Base64 character count', () => {
     const key = asymmetric.keyPair('decoded length validation vector').publicKey
 
-    expect(isBase58KeyOfLength(key, 32)).toBe(true)
-    expect(isBase58KeyOfLength(key, 31)).toBe(false)
-    expect(isBase58KeyOfLength('not base58!', 32)).toBe(false)
+    expect(isBase64KeyOfLength(key, 32)).toBe(true)
+    expect(isBase64KeyOfLength(key, 31)).toBe(false)
+    expect(isBase64KeyOfLength('not base58!', 32)).toBe(false)
   })
 
   it('accepts X-Wing keypairs, random and seeded', () => {

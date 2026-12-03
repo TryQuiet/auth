@@ -1,5 +1,5 @@
 import { createKeyset, redactKeys, type UserWithSecrets } from '@localfirst/crdx'
-import { randomKey } from '@localfirst/crypto'
+import { base58, randomKey } from '@localfirst/crypto'
 import { describe, expect, test } from 'vitest'
 import { createDevice, createFirstUseDevice, redactDevice } from 'device/index.js'
 import { create, randomSeed, validate, validateClaim } from 'invitation/index.js'
@@ -33,6 +33,16 @@ describe('invitations', () => {
     expect(invitation).toHaveProperty('id')
     expect(invitation.id).toHaveLength(15)
     expect(invitation).toHaveProperty('publicKey')
+  })
+
+  test('random seeds are base58, for people to read and type', () => {
+    const seeds = Array.from({ length: 200 }, () => randomSeed())
+    for (const seed of seeds) {
+      expect(seed).toHaveLength(16)
+      expect(base58.detect(seed)).toBe(true)
+    }
+
+    expect(new Set(seeds).size).toBe(seeds.length)
   })
 
   test('validate member invitation', () => {

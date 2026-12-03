@@ -1,5 +1,5 @@
 import { redactKeys, type UserWithSecrets } from '@localfirst/crdx'
-import { randomKey, type Base58 } from '@localfirst/crypto'
+import { randomKey, type Base64 } from '@localfirst/crypto'
 import {
   redactDevice,
   redactFirstUseDevice,
@@ -14,13 +14,13 @@ import {
 } from 'invitation/index.js'
 
 type InvitationNonces = {
-  identityNonce: Base58
-  inviteeNonce: Base58
+  identityNonce: Base64
+  inviteeNonce: Base64
 }
 
 export const invitationNonces = (): InvitationNonces => ({
-  identityNonce: randomKey() as Base58,
-  inviteeNonce: randomKey() as Base58,
+  identityNonce: randomKey() as Base64,
+  inviteeNonce: randomKey() as Base64,
 })
 
 export const memberClaim = (
@@ -54,12 +54,12 @@ export const deviceInvitationProof = (
 ) => generateProof({ seed, claim: deviceClaim(device), ...nonces })
 
 export const memberPossessionProof = (
-  invitationId: Base58,
+  invitationId: Base64,
   user: Pick<UserWithSecrets, 'userName' | 'keys'>,
   device: DeviceWithSecrets
 ) => createPossessionProof({ invitationId, claim: memberClaim(user, device), device })
 
 export const devicePossessionProof = (
-  invitationId: Base58,
+  invitationId: Base64,
   device: DeviceWithSecrets | FirstUseDeviceWithSecrets
 ) => createPossessionProof({ invitationId, claim: deviceClaim(device), device })

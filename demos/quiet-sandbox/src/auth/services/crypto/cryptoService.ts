@@ -5,7 +5,7 @@
 import { EncryptedAndSignedPayload, EncryptedPayload, EncryptionScope, EncryptionScopeType } from "./types.js"
 import { BaseChainService } from "../baseService.js"
 import { SigChain } from "../../chain.js"
-import { Base58, Keyset, KeysetWithSecrets, LocalUserContext, Member, SignedEnvelope } from "@localfirst/auth"
+import { Base64, Keyset, KeysetWithSecrets, LocalUserContext, Member, SignedEnvelope } from "@localfirst/auth"
 import { DEFAULT_SEARCH_OPTIONS, MemberSearchOptions } from "../members/types.js"
 import { ChannelService } from "../roles/channelService.js"
 
@@ -31,8 +31,8 @@ class CryptoService extends BaseChainService {
   }
 
   public encryptAndSign(message: any, scope: EncryptionScope, context: LocalUserContext): EncryptedAndSignedPayload {
-    let recipientKey: Base58
-    let senderKey: Base58
+    let recipientKey: Base64
+    let senderKey: Base64
     let generation: number
     if (scope.type === EncryptionScopeType.ROLE) {
       if (scope.name == null) {
@@ -95,8 +95,8 @@ class CryptoService extends BaseChainService {
       throw new Error(`Couldn't verify signature on message`)
     }
 
-    let recipientKey: Base58
-    let senderKey: Base58
+    let recipientKey: Base64
+    let senderKey: Base64
     if (encrypted.scope.type === EncryptionScopeType.ROLE) {
       if (encrypted.scope.name == null) {
         throw new Error(`Must provide a role name when encryption scope is set to ${encrypted.scope.type}`)

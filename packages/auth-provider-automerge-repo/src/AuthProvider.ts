@@ -77,7 +77,7 @@ export class AuthProvider extends EventEmitter<AuthProviderEvents> {
   readonly #storedMessages = new CompositeMap<[ShareId, PeerId], Uint8Array[]>()
   readonly #peers = new Map<NetworkAdapter, PeerId[]>()
   readonly #server: string[]
-  readonly #peerShareIdHashes = new Map<PeerId, Set<Auth.Base58>>()
+  readonly #peerShareIdHashes = new Map<PeerId, Set<Auth.Base64>>()
 
   #log = log
 

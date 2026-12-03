@@ -1,4 +1,4 @@
-﻿import { type Base58, type Base58Keypair } from '@localfirst/crypto'
+﻿import { type Base64, type Base64Keypair } from '@localfirst/crypto'
 
 export const KeyType = {
   GRAPH: 'GRAPH',
@@ -28,15 +28,15 @@ export type KeyMetadata = KeyScope & {
  * signatures.
  * */
 export type KeysetWithSecrets = KeyMetadata & {
-  secretKey: Base58 // for symmetric encryption
-  encryption: Base58Keypair // X-Wing, for `kem` encryption
-  signature: Base58Keypair
+  secretKey: Base64 // for symmetric encryption
+  encryption: Base64Keypair // X-Wing, for `kem` encryption
+  signature: Base64Keypair
 }
 
 /** A Keyset contains the public encryption and signature keys from a KeysetWithSecrets */
 export type Keyset = KeyMetadata & {
-  encryption: Base58 // = encryption.publicKey
-  signature: Base58 // = signature.publicKey
+  encryption: Base64 // = encryption.publicKey
+  signature: Base64 // = signature.publicKey
 }
 
 /**

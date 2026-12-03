@@ -17,7 +17,10 @@ The functions provided by this library encapsulate my preferred solutions to tho
 - All functions can accept either byte arrays or strings
 - All functions output strings
 - Human-facing text is encoded and decoded as `utf-8`
-- Keys and ciphers are encoded and decoded as `base58`
+- Keys, ciphers, signatures and hashes are encoded and decoded as URL-safe `base64` without padding
+  (`base64`), which takes time in proportion to the length. `base58` is still available for
+  strings that people read or type, such as invitation seeds: it leaves out characters that are
+  easy to confuse, but its cost grows with the square of the length.
 - Short passwords are stretched using the Argon2id algorithm
 
 ### Installation
@@ -151,3 +154,4 @@ const hash = crypto.hash(message, seed)
 - version 1 used `TweetNacl.js`
 - version 2+ uses `libsodium.js`.
 - version 3 uses msgpack rather than JSON.stringify to encode objects
+- version 6 encodes keys, ciphers, signatures and hashes as base64url rather than base58, and adds `kem` (X-Wing)

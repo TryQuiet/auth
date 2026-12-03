@@ -10,11 +10,11 @@ import {
 } from '@localfirst/crdx'
 import {
   kem,
-  base58,
+  base64,
   randomKey,
   randomKeyBytes,
   symmetric,
-  type Base58,
+  type Base64,
   type Hash,
 } from '@localfirst/crypto'
 import { assert, Logger, type SharedLogger } from '@localfirst/shared'
@@ -169,8 +169,8 @@ export class Connection extends EventEmitter<ConnectionEvents> {
     // version in REQUEST_IDENTITY.
     const initialContext: ConnectionContext = {
       ...baseContext,
-      identityNonce: randomKey() as Base58,
-      inviteeNonce: randomKey() as Base58,
+      identityNonce: randomKey() as Base64,
+      inviteeNonce: randomKey() as Base64,
     }
 
     const machine = setup({
@@ -705,7 +705,7 @@ export class Connection extends EventEmitter<ConnectionEvents> {
           } catch (error) {
             // A message we can't open means the session key isn't shared after all
             this.logger.error(
-              `failed to decrypt message using session key ${base58.encode(sessionKey)}`,
+              `failed to decrypt message using session key ${base64.encode(sessionKey)}`,
               error
             )
             return this.#fail(ENCRYPTION_FAILURE)
@@ -1387,7 +1387,7 @@ export class Connection extends EventEmitter<ConnectionEvents> {
     assert(this._sessionKey, "Can't send encrypted messages until we've finished connecting")
     this.logger.debug('sending message', message)
     const encryptedMessage = symmetric.encryptBytes(message, this._sessionKey)
-    this.logger.debug(`encrypted message with session key ${base58.encode(this._sessionKey)}`)
+    this.logger.debug(`encrypted message with session key ${base64.encode(this._sessionKey)}`)
     this.#queueMessage('ENCRYPTED_MESSAGE', encryptedMessage)
   }
 

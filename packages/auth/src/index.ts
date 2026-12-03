@@ -46,7 +46,7 @@ export {
   createUser,
   redactKeys,
   redactUser,
-  type Base58,
+  type Base64,
   type Hash,
   type Keyring,
   type Keyset,

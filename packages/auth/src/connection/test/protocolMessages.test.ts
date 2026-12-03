@@ -4,7 +4,7 @@ import {
   kem,
   randomKey,
   signatures,
-  type Base58,
+  type Base64,
 } from '@localfirst/crypto'
 import { eventPromise } from '@localfirst/shared'
 import { Connection } from 'connection/Connection.js'
@@ -274,7 +274,7 @@ class LegacyRequestBridgeChannel extends TestChannel {
 
   constructor(
     private readonly legacySenderId: string,
-    private readonly legacySigningSecretKey: Base58
+    private readonly legacySigningSecretKey: Base64
   ) {
     super()
   }
@@ -326,7 +326,7 @@ const rewriteAcceptanceEnvelope = ({
 }: {
   payload: Record<string, unknown>
   invitationSeed: string
-  signatureSecretKey: Base58
+  signatureSecretKey: Base64
   mutate: (envelope: Record<string, unknown>) => unknown
 }): unknown => {
   const starterKeys = generateStarterKeys(invitationSeed)
